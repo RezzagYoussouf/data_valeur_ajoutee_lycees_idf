@@ -15,21 +15,20 @@ Le périmètre retenu couvre les académies de Paris, Créteil et Versailles. Le
 
 | Fichier | Contenu |
 |---|---|
-| `ival_idf_2025.csv` | Extrait IVAL : 474 lycées, session 2025 |
-| `ips_idf_2024_2025.csv` | Extrait IPS : 516 lycées ayant un IPS voie GT |
-| `lycees_idf_analyse.csv` | Jeu fusionné utilisé pour l'analyse : 472 lycées, 14 colonnes |
-| `preparation_donnees.R` | Étape 1 : extraction des fichiers bruts. Étape 2 : fusion et sélection des variables |
+| `datasets/ival_idf_2025.csv` | Extrait IVAL : 474 lycées, session 2025 |
+| `datasets/ips_idf_2024_2025.csv` | Extrait IPS : 516 lycées ayant un IPS voie GT |
+| `datasets/lycees_idf_analyse.csv` | Jeu fusionné utilisé pour l'analyse : 472 lycées, 14 colonnes |
 
 Les CSV utilisent `;` comme séparateur et le point comme séparateur décimal, et sont encodés en UTF-8. Lisez l'UAI en texte pour garder les zéros en tête :
 
 ```r
-lycees <- read.csv("lycees_idf_analyse.csv", sep = ";",
+lycees <- read.csv("datasets/lycees_idf_analyse.csv", sep = ";",
                    fileEncoding = "UTF-8", colClasses = c(uai = "character"))
 ```
 
 Le jeu fusionné provient d'une jointure sur l'UAI. Deux lycées IVAL qui n'ont pas d'IPS voie GT en sont exclus : le Lycée militaire national (0780015T) et Toulouse Lautrec (0921935D).
 
-## Dictionnaire des variables (`lycees_idf_analyse.csv`)
+## Dictionnaire des variables (`datasets/lycees_idf_analyse.csv`)
 
 Les valeurs entre parenthèses donnent le minimum, la médiane et le maximum observés dans le fichier.
 
