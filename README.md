@@ -2,6 +2,24 @@
 
 Projet de groupe du module Data Exploration : analyse exploratoire sous R (analyses univariées et bivariées, ACP, CAH et k-means) des résultats des lycées GT franciliens, mis en regard de leur profil social.
 
+## Utiliser le projet sous RStudio
+
+1. **Ouvrir le projet** : récupérer le dépôt (*Code > Download ZIP* sur GitHub, ou `git clone`), puis double-cliquer sur `data_valeur_ajoutee_lycees_idf.Rproj`. Le répertoire de travail est alors la racine du dépôt (à vérifier avec `getwd()`).
+2. **Installer les packages** (une seule fois) :
+   ```r
+   install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "corrplot", "knitr"))
+   ```
+3. **Importer les données avec Import Dataset**, comme en TP :
+   - onglet *Environment* > *Import Dataset* > *From Text (readr)...* ;
+   - *Browse...* et choisir `datasets/lycees_idf_analyse.csv` ;
+   - dans *Import Options*, mettre *Delimiter* sur **Semicolon** et laisser le nom `lycees_idf_analyse` ;
+   - vérifier dans l'aperçu que `uai` est en *character* (les zéros en tête doivent rester), puis *Import*.
+
+   Le code affiché dans *Code Preview* est déjà recopié en haut de `analyse.R`. Si vous le recopiez vous-même, gardez un **chemin relatif** (`datasets/...`) et non `C:/Users/...`, sinon le script ne marchera pas chez les autres.
+4. **Lancer le script** : ouvrir `analyse.R` et l'exécuter depuis la première ligne (*Ctrl + Maj + Entrée* pour tout lancer, *Ctrl + Entrée* ligne par ligne). Le script crée `lycees`, la copie de travail utilisée dans toutes les parties, avec `departement`, `secteur` et `type_lycee` en facteurs.
+
+Après un redémarrage de R (*Session > Restart R*), relancez toujours le script depuis le début : les packages et `lycees` n'existent plus.
+
 ## Sources
 
 Les deux jeux de données viennent de la DEPP (ministère de l'Éducation nationale) :
@@ -19,12 +37,7 @@ Le périmètre retenu couvre les académies de Paris, Créteil et Versailles. Le
 | `datasets/ips_idf_2024_2025.csv` | Extrait IPS : 516 lycées ayant un IPS voie GT |
 | `datasets/lycees_idf_analyse.csv` | Jeu fusionné utilisé pour l'analyse : 472 lycées, 14 colonnes |
 
-Les CSV utilisent `;` comme séparateur et le point comme séparateur décimal, et sont encodés en UTF-8. Lisez l'UAI en texte pour garder les zéros en tête :
-
-```r
-lycees <- read.csv("datasets/lycees_idf_analyse.csv", sep = ";",
-                   fileEncoding = "UTF-8", colClasses = c(uai = "character"))
-```
+Les CSV utilisent `;` comme séparateur et le point comme séparateur décimal, et sont encodés en UTF-8. L'UAI doit être lu en texte pour garder les zéros en tête. Pour le chargement, voir la section « Utiliser le projet sous RStudio » plus haut.
 
 Le jeu fusionné provient d'une jointure sur l'UAI. Deux lycées IVAL qui n'ont pas d'IPS voie GT en sont exclus : le Lycée militaire national (0780015T) et Toulouse Lautrec (0921935D).
 
