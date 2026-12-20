@@ -15,7 +15,7 @@ Projet de groupe du module Data Exploration : analyse exploratoire sous R (analy
    - dans *Import Options*, mettre *Delimiter* sur **Semicolon** et laisser le nom `lycees_idf_analyse` ;
    - vérifier dans l'aperçu que `uai` est en *character* (les zéros en tête doivent rester), puis *Import*.
 
-   Le code affiché dans *Code Preview* est déjà recopié en haut de `analyse.R`. Si vous le recopiez vous-même, gardez un **chemin relatif** (`datasets/...`) et non `C:/Users/...`, sinon le script ne marchera pas chez les autres.
+   Le code affiché dans *Code Preview* est déjà recopié en haut de `analyse.R`. Si vous le recopiez vous-même, gardez un **chemin relatif** (`datasets/...`) et non `C:/Users/...`, sinon le script ne marchera pas chez vous.
 4. **Lancer le script** : ouvrir `analyse.R` et l'exécuter depuis la première ligne (*Ctrl + Maj + Entrée* pour tout lancer, *Ctrl + Entrée* ligne par ligne). Le script crée `lycees`, la copie de travail utilisée dans toutes les parties, avec `departement`, `secteur` et `type_lycee` en facteurs.
 
 Après un redémarrage de R (*Session > Restart R*), relancez toujours le script depuis le début : les packages et `lycees` n'existent plus.
