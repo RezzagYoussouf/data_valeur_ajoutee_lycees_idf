@@ -108,7 +108,6 @@ summary(lycees_sans_va$effectif_total)          # très petits lycées (médiane
 
 # ---- Partie 2 : analyse univariée ----
 
-
 # Les listes actives, va, qualitatives et la légende source_graph sont
 # définies en haut du script. On crée juste le dossier des figures.
 dir.create("figures", showWarnings = FALSE)
@@ -126,7 +125,9 @@ stats_une_var <- function(x) {
     Q1         = unname(quantile(x, 0.25, na.rm = TRUE)),
     mediane    = median(x, na.rm = TRUE),
     Q3         = unname(quantile(x, 0.75, na.rm = TRUE)),
-    max        = max(x, na.rm = TRUE))
+    max        = max(x, na.rm = TRUE),
+    etendue    = max(x, na.rm = TRUE) - min(x, na.rm = TRUE),   # max - min
+    EIQ        = unname(IQR(x, na.rm = TRUE)))                  # écart interquartile Q3 - Q1
 }
 
 # On applique la fonction à chaque variable, puis on transpose (t)
@@ -140,13 +141,19 @@ write.csv2(tab_stats, "figures/p2_tableau_stats.csv")
 
 # --- 2.2 Histogrammes avec densité (6 variables actives) ---
 
+# Nombre de classes donné par la formule du cours : E[1 + 10 x log10(n) / 3]
+nb_classes <- floor(1 + 10 * log10(nrow(lycees)) / 3)   # 9 classes pour n = 472
+
 png("figures/p2_histogrammes.png", width = 2400, height = 1500, res = 250)
 par(mfrow = c(2, 3), mar = c(4, 4, 3, 1), oma = c(2, 0, 0, 0))
 for (v in actives) {
   x <- lycees[[v]]
-  hist(x, freq = FALSE, breaks = 20, col = "lightsteelblue", border = "white",
-       main = v, xlab = v, ylab = "Densité")
-  lines(density(x), col = "darkblue", lwd = 2)   # courbe de densité
+  classes <- seq(min(x), max(x), length.out = nb_classes + 1)  # 9 classes de même largeur
+  d <- density(x)                                              # courbe de densité
+  haut <- max(hist(x, breaks = classes, plot = FALSE)$density, d$y)  # pour que tout rentre
+  hist(x, freq = FALSE, breaks = classes, col = "lightsteelblue", border = "white",
+       ylim = c(0, haut), main = v, xlab = v, ylab = "Densité")
+  lines(d, col = "darkblue", lwd = 2)
   abline(v = mean(x), col = "red", lty = 2)       # moyenne
   abline(v = median(x), col = "darkgreen", lty = 3, lwd = 2)  # médiane
 }
@@ -167,18 +174,25 @@ mtext(source_graph, side = 1, outer = TRUE, cex = 0.7)
 invisible(dev.off())
 
 
-# --- 2.4 Forme des distributions : asymétrie (skewness) ---
+# --- 2.4 Forme des distributions : moyenne / médiane ---
 
-# Coefficient d'asymétrie calculé à la main (pas besoin de package)
-# > 0 : queue à droite, < 0 : queue à gauche, proche de 0 : symétrique
-asymetrie <- function(x) {
-  x <- x[!is.na(x)]
-  mean((x - mean(x))^3) / sd(x)^3
-}
-print(round(sapply(lycees[, c(actives, va)], asymetrie), 2))
+# La moyenne est sensible aux valeurs extrêmes, pas la médiane (cours) :
+# moyenne < médiane : quelques valeurs basses tirent la moyenne vers le bas
+# moyenne > médiane : quelques valeurs hautes tirent la moyenne vers le haut
+forme <- data.frame(moyenne = sapply(lycees[, actives], mean),
+                    mediane = sapply(lycees[, actives], median))
+forme$ecart <- forme$moyenne - forme$mediane
+print(round(forme, 1))
 
 # Part des lycées à 100 % de réussite (effet plafond)
 mean(lycees$taux_reussite == 100) * 100
+
+# Classe modale de taux_mentions : on regarde les effectifs par classe
+# pour repérer les deux modes (distribution bimodale)
+h <- hist(lycees$taux_mentions, plot = FALSE,
+          breaks = seq(min(lycees$taux_mentions), max(lycees$taux_mentions),
+                       length.out = nb_classes + 1))
+data.frame(debut_classe = round(head(h$breaks, -1)), effectif = h$counts)
 
 
 # --- 2.5 Variables qualitatives : effectifs et fréquences ---
@@ -230,7 +244,6 @@ mean(lycees$taux_mentions <= 40) * 100
 lycees[which.min(lycees$va_acces),    c("etablissement", "taux_acces", "va_acces")]
 lycees[which.max(lycees$va_mentions), c("etablissement", "ips", "taux_mentions", "va_mentions")]
 lycees[which.min(lycees$va_mentions), c("etablissement", "ips", "taux_mentions", "va_mentions")]
-
 
 # ---- Partie 3 : analyse bivariée ----
 
