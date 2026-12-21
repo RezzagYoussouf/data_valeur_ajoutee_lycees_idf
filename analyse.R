@@ -109,6 +109,129 @@ summary(lycees_sans_va$effectif_total)          # très petits lycées (médiane
 # ---- Partie 2 : analyse univariée ----
 
 
+# Les listes actives, va, qualitatives et la légende source_graph sont
+# définies en haut du script. On crée juste le dossier des figures.
+dir.create("figures", showWarnings = FALSE)
+
+# --- 2.1 Statistiques descriptives des 9 variables quantitatives ---
+
+# Fonction qui calcule les indicateurs d'une variable
+# (na.rm = TRUE : on ignore les valeurs manquantes des VA)
+stats_une_var <- function(x) {
+  c(n          = sum(!is.na(x)),
+    NA_        = sum(is.na(x)),
+    moyenne    = mean(x, na.rm = TRUE),
+    ecart_type = sd(x, na.rm = TRUE),
+    min        = min(x, na.rm = TRUE),
+    Q1         = unname(quantile(x, 0.25, na.rm = TRUE)),
+    mediane    = median(x, na.rm = TRUE),
+    Q3         = unname(quantile(x, 0.75, na.rm = TRUE)),
+    max        = max(x, na.rm = TRUE))
+}
+
+# On applique la fonction à chaque variable, puis on transpose (t)
+# pour avoir une ligne par variable
+tab_stats <- t(sapply(lycees[, c(actives, va)], stats_une_var))
+tab_stats <- round(tab_stats, 1)
+print(tab_stats)
+write.csv2(tab_stats, "figures/p2_tableau_stats.csv")
+# Dans le rapport (R Markdown) : knitr::kable(tab_stats)
+
+
+# --- 2.2 Histogrammes avec densité (6 variables actives) ---
+
+png("figures/p2_histogrammes.png", width = 2400, height = 1500, res = 250)
+par(mfrow = c(2, 3), mar = c(4, 4, 3, 1), oma = c(2, 0, 0, 0))
+for (v in actives) {
+  x <- lycees[[v]]
+  hist(x, freq = FALSE, breaks = 20, col = "lightsteelblue", border = "white",
+       main = v, xlab = v, ylab = "Densité")
+  lines(density(x), col = "darkblue", lwd = 2)   # courbe de densité
+  abline(v = mean(x), col = "red", lty = 2)       # moyenne
+  abline(v = median(x), col = "darkgreen", lty = 3, lwd = 2)  # médiane
+}
+mtext(paste(source_graph, "| tirets rouges : moyenne, pointillés verts : médiane"),
+      side = 1, outer = TRUE, cex = 0.7)
+invisible(dev.off())
+
+
+# --- 2.3 Boxplots (6 variables actives) ---
+
+png("figures/p2_boxplots.png", width = 2400, height = 1500, res = 250)
+par(mfrow = c(2, 3), mar = c(3, 4, 3, 1), oma = c(2, 0, 0, 0))
+for (v in actives) {
+  boxplot(lycees[[v]], main = v, ylab = v, col = "lightsteelblue",
+          outcol = "red", pch = 19, cex = 0.6)
+}
+mtext(source_graph, side = 1, outer = TRUE, cex = 0.7)
+invisible(dev.off())
+
+
+# --- 2.4 Forme des distributions : asymétrie (skewness) ---
+
+# Coefficient d'asymétrie calculé à la main (pas besoin de package)
+# > 0 : queue à droite, < 0 : queue à gauche, proche de 0 : symétrique
+asymetrie <- function(x) {
+  x <- x[!is.na(x)]
+  mean((x - mean(x))^3) / sd(x)^3
+}
+print(round(sapply(lycees[, c(actives, va)], asymetrie), 2))
+
+# Part des lycées à 100 % de réussite (effet plafond)
+mean(lycees$taux_reussite == 100) * 100
+
+
+# --- 2.5 Variables qualitatives : effectifs et fréquences ---
+
+for (v in qualitatives) {
+  eff  <- table(lycees[[v]])
+  freq <- round(prop.table(eff) * 100, 1)
+  cat("\n---", v, "---\n")
+  print(cbind(Effectif = eff, `Fréquence (%)` = freq))
+}
+
+
+# --- 2.6 Diagrammes en barres (3 qualitatives) ---
+
+png("figures/p2_barplots.png", width = 2700, height = 1100, res = 250)
+layout(matrix(c(1, 2, 3, 3), nrow = 1))   # le département prend 2 cases
+par(oma = c(1.5, 0, 0, 0))
+# ordre choisi pour que le département (8 barres) soit dans la grande case
+for (v in c("secteur", "type_lycee", "departement")) {
+  eff <- sort(table(lycees[[v]]), decreasing = TRUE)
+  # noms d'axe horizontaux pour secteur et type, verticaux pour les départements
+  if (v == "departement") { par(mar = c(9, 4, 3, 1)); orient <- 2 }
+  else                    { par(mar = c(4, 4, 3, 1)); orient <- 1 }
+  b <- barplot(eff, main = v, ylab = "Nombre de lycées", col = "lightsteelblue",
+               las = orient, ylim = c(0, max(eff) * 1.15), cex.names = 0.8)
+  text(b, eff, labels = eff, pos = 3, cex = 0.8)   # effectif au-dessus des barres
+}
+mtext(source_graph, side = 1, outer = TRUE, cex = 0.7)
+invisible(dev.off())
+
+
+# --- 2.7 Lycées atypiques ---
+
+# Valeurs extrêmes au sens du boxplot : au-delà de 1,5 x l'écart
+# interquartile (Q3 - Q1) au-dessus de Q3 ou en dessous de Q1
+cols <- c("etablissement", "departement", "secteur", "ips", "ips_ecart_type",
+          "taux_reussite", "taux_mentions", "taux_acces", "effectif_total")
+for (v in actives) {
+  ext <- boxplot.stats(lycees[[v]])$out
+  cat("\n====", v, ":", length(ext), "valeur(s) extrême(s) ====\n")
+  if (length(ext) > 0) print(lycees[lycees[[v]] %in% ext, cols])
+}
+
+# Part des lycées très bons / très faibles en mentions
+mean(lycees$taux_mentions >= 80) * 100
+mean(lycees$taux_mentions <= 40) * 100
+
+# Valeurs ajoutées les plus extrêmes
+lycees[which.min(lycees$va_acces),    c("etablissement", "taux_acces", "va_acces")]
+lycees[which.max(lycees$va_mentions), c("etablissement", "ips", "taux_mentions", "va_mentions")]
+lycees[which.min(lycees$va_mentions), c("etablissement", "ips", "taux_mentions", "va_mentions")]
+
+
 # ---- Partie 3 : analyse bivariée ----
 
 
