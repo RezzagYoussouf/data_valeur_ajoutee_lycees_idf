@@ -248,6 +248,274 @@ lycees[which.min(lycees$va_mentions), c("etablissement", "ips", "taux_mentions",
 # ---- Partie 3 : analyse bivariée ----
 
 
+# ---- 3.1 Matrice de corrélation ----
+
+# Sélection des 9 variables quantitatives
+vars_quanti <- c(actives, va)
+donnees_quanti <- lycees[, vars_quanti]
+
+# Calcul des corrélations de Pearson
+cor_pearson <- cor(
+  donnees_quanti,
+  method = "pearson",
+  use = "pairwise.complete.obs"
+)
+
+# Calcul des corrélations de Spearman
+cor_spearman <- cor(
+  donnees_quanti,
+  method = "spearman",
+  use = "pairwise.complete.obs"
+)
+
+# Affichage des matrices
+cat("\nMatrice de Pearson\n")
+print(round(cor_pearson, 2))
+
+cat("\nMatrice de Spearman\n")
+print(round(cor_spearman, 2))
+
+# Export des matrices
+write.csv2(
+  round(cor_pearson, 3),
+  "figures/p3_correlations_pearson.csv"
+)
+
+write.csv2(
+  round(cor_spearman, 3),
+  "figures/p3_correlations_spearman.csv"
+)
+# ---- 3.2 Nuages de points ----
+
+# Graphique 1 : IPS et taux de mentions
+p1 <- ggplot(lycees, aes(x = ips, y = taux_mentions)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et le taux de mentions",
+    x = "Indice de position sociale (IPS)",
+    y = "Taux de mentions (%)",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Graphique 2 : IPS et taux de réussite
+p2 <- ggplot(lycees, aes(x = ips, y = taux_reussite)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et le taux de réussite",
+    x = "Indice de position sociale (IPS)",
+    y = "Taux de réussite (%)",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Graphique 3 : IPS et valeur ajoutée des mentions
+p3 <- ggplot(lycees, aes(x = ips, y = va_mentions)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et la valeur ajoutée des mentions",
+    x = "Indice de position sociale (IPS)",
+    y = "Valeur ajoutée des mentions",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Affichage
+print(p1)
+print(p2)
+print(p3)
+
+# Enregistrement
+ggsave("figures/p3_ips_mentions.png", p1, width = 8, height = 6)
+ggsave("figures/p3_ips_reussite.png", p2, width = 8, height = 6)
+ggsave("figures/p3_ips_va_mentions.png", p3, width = 8, height = 6)
+
+
+# ---- 3.3 Comparaison selon le secteur : test de Wilcoxon ----
+
+# Comparaison du taux de mentions entre public et privé
+test_mentions_secteur <- wilcox.test(
+  taux_mentions ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_mentions_secteur)
+# Comparaison du taux de réussite
+test_reussite_secteur <- wilcox.test(
+  taux_reussite ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_reussite_secteur)
+
+# Comparaison de la valeur ajoutée des mentions
+test_va_mentions_secteur <- wilcox.test(
+  va_mentions ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_va_mentions_secteur)
+# Médianes par secteur
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+# Écart interquartile par secteur
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+# ---- 3.4 Comparaison selon le type de lycée ----
+
+# Taux de mentions
+wilcox.test(
+  taux_mentions ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+
+# Taux de réussite
+wilcox.test(
+  taux_reussite ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+
+# Valeur ajoutée des mentions
+wilcox.test(
+  va_mentions ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+# Médianes par type de lycée
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Écarts interquartiles
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+
+# ---- 3.5 Comparaison selon le département ----
+
+# Taux de mentions
+kruskal.test(
+  taux_mentions ~ departement,
+  data = lycees
+)
+
+# Taux de réussite
+kruskal.test(
+  taux_reussite ~ departement,
+  data = lycees
+)
+
+# Valeur ajoutée des mentions
+kruskal.test(
+  va_mentions ~ departement,
+  data = lycees
+)
+# Médianes par département
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Écarts interquartiles par département
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+# Comparaisons deux à deux : taux de mentions
+pairwise.wilcox.test(
+  lycees$taux_mentions,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+#taux de réussite
+pairwise.wilcox.test(
+  lycees$taux_reussite,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+#VA des mentions
+pairwise.wilcox.test(
+  lycees$va_mentions,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+# ---- 3.6 Relations entre variables qualitatives ----
+
+# Secteur et type de lycée
+tab_secteur_type <- table(
+  lycees$secteur,
+  lycees$type_lycee
+)
+
+print(tab_secteur_type)
+
+# Test du Chi-deux
+test_chi_type <- chisq.test(tab_secteur_type)
+
+print(test_chi_type)
+
+# Vérification des effectifs théoriques
+test_chi_type$expected
+# Calcul du V de Cramér
+chi <- test_chi_type$statistic
+n <- sum(tab_secteur_type)
+
+v_cramer <- sqrt(chi / n)
+
+print(v_cramer)
+# Secteur et département
+tab_secteur_dept <- table(
+  lycees$secteur,
+  lycees$departement
+)
+
+print(tab_secteur_dept)
+
+# Test du Chi-deux
+test_chi_dept <- chisq.test(tab_secteur_dept)
+
+print(test_chi_dept)
+
+# Effectifs théoriques
+test_chi_dept$expected
+# V de Cramér : secteur et département
+chi_dept <- test_chi_dept$statistic
+
+n_dept <- sum(tab_secteur_dept)
+
+v_cramer_dept <- sqrt(
+  chi_dept /
+    (n_dept * min(nrow(tab_secteur_dept) - 1,
+                  ncol(tab_secteur_dept) - 1))
+)
+
+print(v_cramer_dept)
 # ---- Partie 4 : ACP ----
 
 
