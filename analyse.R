@@ -518,6 +518,145 @@ v_cramer_dept <- sqrt(
 print(v_cramer_dept)
 # ---- Partie 4 : ACP ----
 
+stopifnot(all(c(actives, va, qualitatives) %in% names(lycees)))
+
+acp_data <- lycees[, c(actives, va, qualitatives)]
+rownames(acp_data) <- make.unique(
+  paste0(lycees$etablissement, " (", substr(lycees$uai, 1, 3), ")")
+)
+
+cat("\nValeurs manquantes dans les variables actives :\n")
+print(colSums(is.na(acp_data[, actives])))
+cat("\nValeurs manquantes dans les variables supplémentaires :\n")
+print(colSums(is.na(acp_data[, c(va, qualitatives)])))
+stopifnot(complete.cases(acp_data[, actives]))
+
+res.pca <- PCA(
+  acp_data,
+  scale.unit = TRUE,
+  ncp = 5,
+  quanti.sup = 7:9,
+  quali.sup = 10:12,
+  graph = FALSE
+)
+
+# Tableau des valeurs propres 
+eig <- as.matrix(get_eigenvalue(res.pca))
+print(round(eig, 2))
+write.csv2(round(eig, 3), "figures/acp_valeurs_propres.csv")
+
+fig_eboulis <- fviz_eig(
+  res.pca,
+  addlabels = TRUE,
+  ylim = c(0, max(eig[, "variance.percent"]) * 1.15)
+) +
+  geom_hline(yintercept = 100 / nrow(eig), linetype = "dashed", color = "red") +
+  labs(
+    title = "Éboulis des valeurs propres",
+    x = "Dimensions",
+    y = "Pourcentage d'inertie expliquée",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+print(fig_eboulis)
+
+# Nombre d'axes ayant une valeur propre supérieure à 1 (règle de Kaiser)
+print(sum(eig[, "eigenvalue"] > 1))
+
+# Variables actives
+var <- get_pca_var(res.pca)
+coord_var   <- var$coord
+contrib_var <- var$contrib
+cos2_var    <- var$cos2
+
+write.csv2(round(coord_var, 3),   "figures/acp_coordonnees_variables.csv")
+write.csv2(round(contrib_var, 3), "figures/acp_contributions_variables.csv")
+write.csv2(round(cos2_var, 3),    "figures/acp_cos2_variables.csv")
+
+# Cercles des corrélations
+fig_cercle12 <- fviz_pca_var(res.pca, axes = c(1, 2), col.var = "cos2", repel = TRUE,
+                             gradient.cols = c("grey60", "steelblue", "firebrick")) +
+  labs(title = "Cercle des corrélations (axes 1 et 2)", caption = source_graph) + theme_minimal()
+
+fig_cercle13 <- fviz_pca_var(res.pca, axes = c(1, 3), col.var = "cos2", repel = TRUE,
+                             gradient.cols = c("grey60", "steelblue", "firebrick")) +
+  labs(title = "Cercle des corrélations (axes 1 et 3)", caption = source_graph) + theme_minimal()
+
+# Contributions & cos2
+fig_contrib1 <- fviz_contrib(res.pca, choice = "var", axes = 1, top = 6) +
+  labs(title = "Contribution des variables à l'axe 1", caption = source_graph)
+fig_contrib2 <- fviz_contrib(res.pca, choice = "var", axes = 2, top = 6) +
+  labs(title = "Contribution des variables à l'axe 2", caption = source_graph)
+fig_contrib3 <- fviz_contrib(res.pca, choice = "var", axes = 3, top = 6) +
+  labs(title = "Contribution des variables à l'axe 3", caption = source_graph)
+fig_cos2 <- fviz_cos2(res.pca, choice = "var", axes = 1:3, top = 6) +
+  labs(title = "Qualité de représentation des variables (cos2)", caption = source_graph)
+
+# Individus
+coord_ind <- res.pca$ind$coord
+
+fig_ind_secteur <- fviz_pca_ind(
+  res.pca, axes = c(1, 2), geom = "point", habillage = "secteur",
+  addEllipses = TRUE, ellipse.type = "confidence", invisible = "quali"
+) + labs(title = "Plan des lycées selon le secteur", caption = source_graph) + theme_minimal()
+
+fig_ind_dep <- fviz_pca_ind(
+  res.pca, axes = c(1, 2), geom = "point", habillage = "departement",
+  invisible = "quali"
+) + labs(title = "Plan des lycées selon le département", caption = source_graph) + theme_minimal()
+
+marquants <- unique(unlist(lapply(1:2, function(k) {
+  c(names(sort(coord_ind[, k]))[1:3],
+    names(sort(coord_ind[, k], decreasing = TRUE))[1:3])
+})))
+
+tab_marquants <- data.frame(
+  Etablissement = marquants,
+  Dim1 = coord_ind[marquants, 1],
+  Dim2 = coord_ind[marquants, 2],
+  Dim3 = coord_ind[marquants, 3]
+)
+write.csv2(tab_marquants, "figures/acp_lycees_marquants.csv", row.names = FALSE)
+
+df_marquants <- data.frame(Dim1 = coord_ind[marquants, 1], Dim2 = coord_ind[marquants, 2], nom = marquants)
+fig_marquants <- fviz_pca_ind(res.pca, axes = c(1, 2), geom = "point", col.ind = "grey70", invisible = "quali") +
+  geom_point(data = df_marquants, aes(x = Dim1, y = Dim2), colour = "firebrick", size = 2) +
+  geom_text_repel(data = df_marquants, aes(x = Dim1, y = Dim2, label = nom), size = 3, max.overlaps = Inf) +
+  labs(title = "Lycées les plus marquants", caption = source_graph) + theme_minimal()
+
+# Variables supplémentaires
+coord_quanti_sup <- res.pca$quanti.sup$coord
+coord_quali_sup  <- res.pca$quali.sup$coord
+vtest            <- res.pca$quali.sup$v.test
+
+write.csv2(round(coord_quanti_sup, 3), "figures/acp_variables_quanti_sup.csv")
+write.csv2(round(coord_quali_sup, 3),  "figures/acp_coordonnees_quali_sup.csv")
+write.csv2(round(vtest, 3),            "figures/acp_vtest.csv")
+
+description_axes <- dimdesc(res.pca, axes = 1:3, proba = 0.05)
+print(description_axes)
+
+figures_acp <- list(
+  eboulis = fig_eboulis,
+  cercle_12 = fig_cercle12,
+  cercle_13 = fig_cercle13,
+  contributions_dim1 = fig_contrib1,
+  contributions_dim2 = fig_contrib2,
+  contributions_dim3 = fig_contrib3,
+  cos2 = fig_cos2,
+  individus_secteur = fig_ind_secteur,
+  individus_departement = fig_ind_dep,
+  individus_marquants = fig_marquants
+)
+
+for (nom in names(figures_acp)) {
+  ggsave(
+    filename = paste0("figures/acp_", nom, ".png"),
+    plot = figures_acp[[nom]],
+    width = 9, height = 6, dpi = 300, bg = "white"
+  )
+}
 
 # ---- Partie 5 : clustering ----
 
