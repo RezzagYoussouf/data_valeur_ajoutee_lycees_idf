@@ -22,10 +22,6 @@ Après un redémarrage de R (*Session > Restart R*), relancez toujours le script
 
 Le script réécrit les figures et les tableaux du dossier `figures/` à chaque exécution.
 
-## Compiler le rapport
-
-Le rapport final est `rapport/rapport_final.tex`. Il se compile avec pdflatex, en deux passes pour le sommaire et les renvois, depuis `rapport/` ou depuis la racine du dépôt : les images sont lues dans `figures/`. Sur Overleaf, importer le `.tex` avec le dossier `figures/` à côté. Le logo de l'école est attendu dans `figures/logo_cytech.png`. Relancer `analyse.R` avant de compiler pour que les figures soient à jour.
-
 ## Sources
 
 Les deux jeux de données viennent de la DEPP (ministère de l'Éducation nationale) :
