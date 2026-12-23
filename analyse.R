@@ -9,11 +9,12 @@
 # =============================================================================
 
 # ---- Packages ----
-# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "corrplot", "knitr"))
+# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "ggrepel", "corrplot", "knitr"))
 library(readr)
 library(FactoMineR)
 library(factoextra)
 library(ggplot2)
+library(ggrepel)
 library(corrplot)
 library(knitr)
 
@@ -660,3 +661,156 @@ for (nom in names(figures_acp)) {
 
 # ---- Partie 5 : clustering ----
 
+dir.create("figures", showWarnings = FALSE)
+
+# --- 5.1 Axes de l'ACP utilisés pour classer ---
+
+# On part de l'ACP de la partie 4 (res.pca). 2 axes ont une valeur propre > 1
+# (critère de Kaiser), soit 75,5 % de l'inertie. HCPC() travaille sur tous les
+# axes présents dans l'objet : on ne garde donc que les 2 premiers.
+nb_axes <- 2
+coord <- res.pca$ind$coord[, 1:nb_axes]
+acp_clust <- res.pca
+acp_clust$ind$coord <- coord
+
+
+# --- 5.2 CAH de Ward et choix du nombre de classes ---
+
+# nb.clust = -1 : coupure au saut d'inertie le plus net
+# consol = FALSE : CAH pure, pour la comparer ensuite au k-means
+res.hcpc <- HCPC(acp_clust, nb.clust = -1, consol = FALSE, graph = FALSE)
+classe_cah <- res.hcpc$data.clust$clust
+nb_classes_clust <- nlevels(classe_cah)
+nb_classes_clust                 # 3 classes
+table(classe_cah)
+
+# Inertie intra perdue quand on passe de k à k - 1 classes
+perte_inertie <- res.hcpc$call$t$inert.gain[1:9]
+names(perte_inertie) <- 2:10
+round(perte_inertie, 3)
+
+# Silhouette moyenne du k-means pour 2 à 8 classes
+distances <- dist(coord)
+silhouette_moy <- sapply(2:8, function(k) {
+  set.seed(123)
+  classes <- kmeans(coord, centers = k, nstart = 25)$cluster
+  mean(cluster::silhouette(classes, distances)[, "sil_width"])
+})
+names(silhouette_moy) <- 2:8
+round(silhouette_moy, 3)
+
+png("figures/p5_choix_classes.png", width = 2400, height = 1100, res = 250)
+par(mfrow = c(1, 2), mar = c(4, 4, 3, 1), oma = c(1.5, 0, 0, 0))
+barplot(perte_inertie, col = ifelse(names(perte_inertie) == nb_classes_clust,
+                                    "darkblue", "lightsteelblue"),
+        main = "CAH : gain d'inertie", xlab = "Nombre de classes",
+        ylab = "Gain d'inertie inter-classes")
+plot(2:8, silhouette_moy, type = "b", pch = 19, col = "darkblue",
+     main = "k-means : silhouette moyenne", xlab = "Nombre de classes",
+     ylab = "Silhouette moyenne")
+abline(v = nb_classes_clust, col = "red", lty = 2)
+mtext(paste(source_graph, "| choix retenu : barre foncée et tirets rouges"),
+      side = 1, outer = TRUE, cex = 0.7)
+invisible(dev.off())
+
+couleurs_classes <- c("#D55E00", "#009E73", "#0072B2")
+
+# fviz_dend() colorie les branches de gauche à droite : on remet les couleurs
+# dans cet ordre pour avoir les mêmes que sur la carte des classes
+arbre <- res.hcpc$call$t$tree
+ordre_branches <- unique(cutree(arbre, k = nb_classes_clust)[arbre$order])
+classe_branche <- sapply(ordre_branches, function(b) {
+  lycees_b <- names(which(cutree(arbre, k = nb_classes_clust) == b))
+  as.integer(classe_cah[match(lycees_b[1], rownames(res.hcpc$data.clust))])
+})
+classe_branche   # numéro de classe de chaque branche, de gauche à droite
+
+p5_dendro <- fviz_dend(res.hcpc, show_labels = FALSE, rect = TRUE,
+                       k_colors = couleurs_classes[classe_branche],
+                       rect_border = "grey40", lower_rect = -0.05,
+                       main = "Dendrogramme de la CAH (méthode de Ward)",
+                       ylab = "Gain d'inertie") +
+  labs(caption = source_graph)
+ggsave("figures/p5_dendrogramme.png", p5_dendro, width = 7, height = 5, dpi = 300)
+
+
+# --- 5.3 k-means et comparaison avec la CAH ---
+
+set.seed(123)
+km <- kmeans(coord, centers = nb_classes_clust, nstart = 25)
+
+# Les numéros du k-means sont arbitraires : on renumérote par IPS moyen croissant
+ordre <- order(tapply(lycees$ips, km$cluster, mean))
+noms_classes <- c("1. Modestes, résultats fragiles",
+                  "2. Grands lycées, mixité sociale",
+                  "3. Favorisés, fortes mentions")
+classe <- factor(match(km$cluster, ordre), levels = 1:3, labels = noms_classes)
+table(classe)
+
+# Part de l'inertie du plan expliquée par les classes
+round(km$betweenss / km$totss * 100, 1)
+
+# Tableau croisé CAH x k-means et part de lycées classés pareil
+comparaison <- table(CAH = classe_cah, kmeans = classe)
+comparaison
+round(sum(diag(comparaison)) / sum(comparaison) * 100, 1)
+
+# On garde le k-means pour la suite : ses classes sont plus compactes que
+# celles de la CAH (silhouette moyenne plus élevée)
+c(CAH    = mean(cluster::silhouette(as.integer(classe_cah), distances)[, "sil_width"]),
+  kmeans = mean(cluster::silhouette(km$cluster, distances)[, "sil_width"]))
+
+
+# --- 5.4 Carte des classes sur le plan factoriel 1-2 ---
+
+p5_carte <- fviz_pca_ind(acp_clust, axes = c(1, 2), geom = "point",
+                         habillage = classe, palette = couleurs_classes,
+                         addEllipses = TRUE, ellipse.type = "convex",
+                         pointsize = 1.3, invisible = "quali",
+                         title = "Classes de lycées sur le plan factoriel 1-2") +
+  labs(caption = source_graph) +
+  theme(legend.position = "bottom", legend.title = element_blank())
+ggsave("figures/p5_carte_classes.png", p5_carte, width = 7, height = 5, dpi = 300)
+
+
+# --- 5.5 Profil des classes ---
+
+# Moyennes par classe (na.rm = TRUE : valeurs manquantes des VA)
+profil <- sapply(lycees[, c(actives, va)],
+                 function(x) tapply(x, classe, mean, na.rm = TRUE))
+profil <- round(t(rbind(profil, Ensemble = colMeans(lycees[, c(actives, va)],
+                                                    na.rm = TRUE))), 1)
+profil
+write.csv2(profil, "figures/p5_profil_classes.csv")
+
+# Variables les plus caractéristiques (v-test : |v| > 2 = écart significatif)
+description <- catdes(data.frame(classe = classe, lycees[, actives]), num.var = 1)
+description$quanti
+
+# Les VA diffèrent-elles selon la classe ?
+for (v in va) print(kruskal.test(lycees[[v]] ~ classe))
+
+
+# --- 5.6 Croisement avec les variables qualitatives ---
+
+for (v in qualitatives) {
+  croise <- table(lycees[[v]], classe)
+  cat("\n---", v, "---\n")
+  print(croise)
+  print(round(prop.table(croise, 1) * 100, 1))   # % en ligne
+  print(chisq.test(croise))
+}
+
+
+# --- 5.7 Lycées représentatifs ---
+
+# Les 3 lycées les plus proches du centre de leur classe
+dist_centre <- sqrt(rowSums((coord - km$centers[km$cluster, ])^2))
+for (cl in levels(classe)) {
+  dans <- which(classe == cl)
+  proches <- dans[order(dist_centre[dans])][1:3]
+  cat("\n---", cl, "---\n")
+  print(lycees[proches, c("etablissement", "departement", "secteur", "ips",
+                          "taux_reussite", "taux_mentions", "taux_acces",
+                          "effectif_total")])
+}
