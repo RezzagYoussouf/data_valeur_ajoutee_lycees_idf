@@ -9,7 +9,7 @@
 # =============================================================================
 
 # ---- Packages ----
-# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "ggrepel", "corrplot", "knitr"))
+# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "ggrepel", "corrplot", "cluster", "knitr"))
 library(readr)
 library(FactoMineR)
 library(factoextra)
@@ -366,6 +366,7 @@ print(test_va_mentions_secteur)
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = median,
   na.rm = TRUE
 )
@@ -373,6 +374,7 @@ aggregate(
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = function(x) IQR(x, na.rm = TRUE)
 )
 # ---- 3.4 Comparaison selon le type de lycée ----
@@ -401,6 +403,7 @@ wilcox.test(
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = median,
   na.rm = TRUE
 )
@@ -409,6 +412,7 @@ aggregate(
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = function(x) IQR(x, na.rm = TRUE)
 )
 
@@ -435,6 +439,7 @@ kruskal.test(
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = median,
   na.rm = TRUE
 )
@@ -443,6 +448,7 @@ aggregate(
 aggregate(
   cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
   data = lycees,
+  na.action = na.pass,   # sinon les lycées sans VA sont retirés de tous les calculs
   FUN = function(x) IQR(x, na.rm = TRUE)
 )
 # Comparaisons deux à deux : taux de mentions
@@ -551,7 +557,7 @@ fig_eboulis <- fviz_eig(
   addlabels = TRUE,
   ylim = c(0, max(eig[, "variance.percent"]) * 1.15)
 ) +
-  geom_hline(yintercept = 100 / nrow(eig), linetype = "dashed", color = "red") +
+  geom_hline(yintercept = 100 / length(actives), linetype = "dashed", color = "red") +  # inertie moyenne : 100/6
   labs(
     title = "Éboulis des valeurs propres",
     x = "Dimensions",
@@ -676,11 +682,14 @@ acp_clust$ind$coord <- coord
 
 # --- 5.2 CAH de Ward et choix du nombre de classes ---
 
-# nb.clust = -1 : coupure au saut d'inertie le plus net
+# nb.clust = 3 : nombre de classes fixé, justifié par les gains d'inertie et la
+# silhouette ci-dessous. Le choix automatique (nb.clust = -1) donne 3 ou 4
+# classes selon la version de FactoMineR, ce qui rendait le script instable.
 # consol = FALSE : CAH pure, pour la comparer ensuite au k-means
-res.hcpc <- HCPC(acp_clust, nb.clust = -1, consol = FALSE, graph = FALSE)
+res.hcpc <- HCPC(acp_clust, nb.clust = 3, consol = FALSE, graph = FALSE)
 classe_cah <- res.hcpc$data.clust$clust
 nb_classes_clust <- nlevels(classe_cah)
+stopifnot(nb_classes_clust == 3)   # les noms de classes (5.3) supposent 3 classes
 nb_classes_clust                 # 3 classes
 table(classe_cah)
 
@@ -814,3 +823,39 @@ for (cl in levels(classe)) {
                           "taux_reussite", "taux_mentions", "taux_acces",
                           "effectif_total")])
 }
+
+
+# ---- Synthèse : test des hypothèses de départ ----
+
+# H1. Le taux de réussite brut est fortement lié à l'IPS
+cor.test(lycees$ips, lycees$taux_reussite, method = "pearson")
+cor.test(lycees$ips, lycees$taux_reussite, method = "spearman", exact = FALSE)
+
+# H2. Le privé a de meilleurs taux bruts, mais l'écart se réduit en valeur ajoutée
+# Rapport de corrélation eta2 = variance inter-groupes / variance totale
+eta2 <- function(x, groupe) {
+  ok <- !is.na(x)
+  x <- x[ok]; groupe <- groupe[ok]
+  moy_groupe <- ave(x, groupe)
+  sum((moy_groupe - mean(x))^2) / sum((x - mean(x))^2)
+}
+vars_h2 <- c("taux_mentions", "taux_reussite", va)
+h2 <- t(sapply(vars_h2, function(v) {
+  moy <- tapply(lycees[[v]], lycees$secteur, mean, na.rm = TRUE)
+  c(moy, ecart = unname(moy["privé sous contrat"] - moy["public"]),
+    eta2 = eta2(lycees[[v]], lycees$secteur))
+}))
+round(h2, 3)
+
+# H3. La valeur ajoutée est peu liée à l'IPS : angle des VA avec l'axe 1
+# et longueur de leur flèche sur le cercle des corrélations (plan 1-2)
+coord_va <- res.pca$quanti.sup$coord[, 1:2]
+data.frame(angle_axe1 = round(atan2(coord_va[, 2], coord_va[, 1]) * 180 / pi),
+           longueur   = round(sqrt(rowSums(coord_va^2)), 2))
+
+# H4. Les classes ne recoupent pas le clivage public / privé
+tab_h4 <- table(lycees$secteur, classe)
+test_h4 <- chisq.test(tab_h4)
+test_h4
+sqrt(test_h4$statistic / (sum(tab_h4) * (min(dim(tab_h4)) - 1)))   # V de Cramér
+round(prop.table(tab_h4, 2) * 100, 1)                                # % par classe

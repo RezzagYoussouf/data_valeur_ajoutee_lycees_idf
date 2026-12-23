@@ -1,0 +1,576 @@
+% =============================================================================
+% Rapport final - Projet Data Exploration
+% Lycées GT d'Île-de-France : résultats, valeur ajoutée et profil social
+% =============================================================================
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multicol}
+\usepackage{float}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% figures/ est cherché à côté du .tex, puis à la racine du dépôt
+\graphicspath{{./}{../}}
+
+\definecolor{bleutitre}{RGB}{0,51,102}
+\setlength{\parskip}{0.35em}
+\setlength{\parindent}{0pt}
+
+% Noms de variables : on garde exactement ceux du CSV
+\newcommand{\var}[1]{\texttt{#1}}
+% Source sous chaque figure ou tableau
+\newcommand{\source}{\par\vspace{2pt}{\footnotesize\textit{Source : DEPP, IVAL 2025 et IPS 2024-2025.}}}
+% Encadré de verdict pour chaque hypothèse
+\newcommand{\verdict}[2]{\par\smallskip\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\textbf{#1} #2}}\par\smallskip}
+
+% Annexe A : code complet (true) ou seulement le lien vers le dépôt (false).
+% Passer à false si le rapport dépasse 15 pages.
+\newif\ifcodecomplet
+\codecompletfalse
+
+\lstset{
+  language=R,
+  basicstyle=\ttfamily\tiny,
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  commentstyle=\color{gray},
+  keywordstyle=\color{blue!60!black},
+  stringstyle=\color{red!50!black},
+  % listings ne gère pas l'UTF-8 avec pdflatex : chaque caractère non ASCII
+  % du script doit figurer ici, sinon la compilation échoue
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {ë}{{\"e}}1
+           {à}{{\`a}}1 {â}{{\^a}}1 {ù}{{\`u}}1 {û}{{\^u}}1
+           {î}{{\^i}}1 {ï}{{\"i}}1 {ô}{{\^o}}1 {ç}{{\c{c}}}1
+           {œ}{{\oe}}1 {É}{{\'E}}1 {È}{{\`E}}1 {À}{{\`A}}1
+           {Î}{{\^I}}1 {Ç}{{\c{C}}}1 {²}{{\textsuperscript{2}}}1
+           {°}{{\textdegree}}1 {«}{{\guillemotleft}}1 {»}{{\guillemotright}}1
+           {’}{{'}}1 {–}{{-}}1 {×}{{x}}1
+}
+
+\begin{document}
+
+% -----------------------------------------------------------------------------
+% Page de garde
+% -----------------------------------------------------------------------------
+\begin{titlepage}
+\centering
+% Logo de l'école : placer le fichier figures/logo_cytech.png (ou .jpg, .pdf)
+\IfFileExists{figures/logo_cytech.png}{\includegraphics[height=2.2cm]{figures/logo_cytech.png}\par}{%
+\IfFileExists{../figures/logo_cytech.png}{\includegraphics[height=2.2cm]{../figures/logo_cytech.png}\par}{%
+\IfFileExists{figures/logo_cytech.jpg}{\includegraphics[height=2.2cm]{figures/logo_cytech.jpg}\par}{%
+\IfFileExists{figures/logo_cytech.pdf}{\includegraphics[height=2.2cm]{figures/logo_cytech.pdf}\par}{%
+{\Large\bfseries CY Tech\par}}}}}
+\vspace{0.5cm}
+{\large\scshape Module Data Exploration\par}
+\vspace{0.1cm}
+{Année universitaire 2026-2027\par}
+\vspace{0.7cm}
+
+{\color{bleutitre}\rule{\linewidth}{1.2pt}\par}
+\vspace{0.4cm}
+{\huge\bfseries\color{bleutitre} Résultats au bac et profil social\\[0.25em] des lycées d'Île-de-France\par}
+\vspace{0.35cm}
+{\large Lycées généraux et technologiques, session 2025\par}
+\vspace{0.3cm}
+{\color{bleutitre}\rule{\linewidth}{1.2pt}\par}
+\vspace{0.7cm}
+
+% Chiffres clés de l'étude
+{\renewcommand{\arraystretch}{1.1}
+\begin{tabular}{c@{\hspace{1.4cm}}c@{\hspace{1.4cm}}c@{\hspace{1.4cm}}c}
+{\Huge\bfseries\color{bleutitre}472} & {\Huge\bfseries\color{bleutitre}3} & {\Huge\bfseries\color{bleutitre}12} & {\Huge\bfseries\color{bleutitre}4} \\
+lycées & académies & variables & hypothèses \\
+\end{tabular}\par}
+\vspace{0.2cm}
+{\small Paris, Créteil et Versailles $\cdot$ données DEPP, IVAL 2025 et IPS 2024-2025\par}
+
+\vfill
+{\small\itshape Réalisé par\par}
+\vspace{0.15cm}
+{\large Yanis ABASSI \quad Adam SAAD \quad Wael WADIH\par}
+\vspace{0.1cm}
+{\large Youssef GHAZI \quad Youssouf REZZAG-MAHCENE\par}
+\vspace{0.3cm}
+{24 décembre 2026\par}
+\vfill
+
+\colorbox{gray!10}{\begin{minipage}{0.92\textwidth}
+\vspace{0.15cm}
+\small\textbf{Résumé.} À partir des données de la DEPP (IVAL 2025 et IPS 2024-2025), nous étudions 472 lycées généraux et technologiques des académies de Paris, Créteil et Versailles. Les taux bruts de réussite et de mentions suivent de près l'indice de position sociale (corrélation de 0,85 avec le taux de mentions). L'analyse en composantes principales résume les données en deux axes, le niveau social et les résultats d'une part, la taille et la mixité du lycée d'autre part. Une classification fait ensuite apparaître trois profils de lycées. Les valeurs ajoutées, qui neutralisent le profil des élèves, dépendent beaucoup moins de l'origine sociale : des lycées font mieux ou moins bien qu'attendu à tous les niveaux sociaux. Sur nos quatre hypothèses de départ, deux sont validées, une partiellement, et une rejetée : les profils de lycées recoupent largement le clivage public / privé.
+\vspace{0.15cm}
+\end{minipage}}
+
+\vspace{0.5cm}
+\begin{minipage}{0.92\textwidth}
+\small
+\renewcommand{\contentsname}{\normalsize Sommaire}
+\setcounter{tocdepth}{1}% parties principales seulement, pour tenir sur la page
+\tableofcontents
+\setcounter{tocdepth}{2}% valeur normale rétablie (signets du PDF)
+\end{minipage}
+\end{titlepage}
+
+% -----------------------------------------------------------------------------
+\section{Introduction}
+% -----------------------------------------------------------------------------
+
+Chaque année, le ministère de l'Éducation nationale publie pour chaque lycée les \textbf{indicateurs de valeur ajoutée des lycées (IVAL)} : le taux de réussite au bac, le taux de mentions et le taux d'accès de la seconde au bac. Ces taux bruts sont souvent repris dans des classements, alors qu'ils dépendent fortement des élèves accueillis : un lycée qui recrute des élèves favorisés et déjà en réussite obtient de bons résultats sans que l'on sache ce qu'il y a ajouté.
+
+Pour décrire ce public, la DEPP calcule l'\textbf{indice de position sociale (IPS)}, qui résume les conditions sociales, économiques et culturelles des familles à partir de la profession des parents. Sa valeur de référence est 100 en France ; un IPS élevé signale un public favorisé.
+
+La \textbf{valeur ajoutée} (VA) corrige ce biais. C'est l'écart, en points, entre le taux réellement obtenu par un lycée et le taux attendu compte tenu du profil de ses élèves. Une VA positive signifie que le lycée fait mieux que prévu, une VA négative qu'il fait moins bien. Elle mesure ce que l'on peut appeler l'\og effet lycée\fg{}.
+
+\textbf{Question étudiée.} Les résultats au bac des lycées GT franciliens dépendent-ils surtout du public accueilli, et certains lycées font-ils mieux ou moins bien que ce qu'on attendrait d'eux ?
+
+\textbf{Hypothèses.} Pour y répondre, nous avons formulé quatre hypothèses avant l'analyse, chacune associée à la méthode qui la teste et à un indicateur de décision (tableau~\ref{tab:hyp}). Chacune est tranchée dans la partie qui la teste.
+
+\begin{table}[H]
+\centering\small
+\caption{Hypothèses de départ}\label{tab:hyp}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{3.6cm} >{\raggedright\arraybackslash}p{4.6cm}@{}}
+\toprule
+Hypothèse & Analyse qui la teste & Indicateur de décision \\
+\midrule
+\textbf{H1.} Le taux de réussite brut est fortement lié à l'IPS moyen du lycée & Bivariée quanti $\times$ quanti (partie~\ref{sec:biv}) & Corrélations de Pearson et de Spearman, test de significativité \\
+\textbf{H2.} Le privé a de meilleurs taux bruts, mais l'écart se réduit ou disparaît en valeur ajoutée & Bivariée quali $\times$ quanti (partie~\ref{sec:biv}) & Différence de moyennes et de médianes, rapport de corrélation $\eta^2$, test \\
+\textbf{H3.} La valeur ajoutée est peu liée à l'IPS, si la correction du ministère fonctionne & ACP, VA en variables supplémentaires (partie~\ref{sec:acp}) & Angle entre les VA et l'axe social sur le cercle des corrélations \\
+\textbf{H4.} Les groupes de lycées trouvés par les données ne recoupent pas le clivage public / privé & Classification croisée avec le secteur (partie~\ref{sec:clust}) & Tableau de contingence, test du $\chi^2$, V de Cramér \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Plan.} Après la présentation des données (partie~\ref{sec:donnees}), nous décrivons chaque variable séparément (partie~\ref{sec:univ}), puis leurs liaisons deux à deux (partie~\ref{sec:biv}). Une analyse en composantes principales (partie~\ref{sec:acp}) résume ensuite l'information en quelques axes, sur lesquels une classification (partie~\ref{sec:clust}) regroupe les lycées en profils types. Le code R et les données sont en annexe.
+
+% -----------------------------------------------------------------------------
+\section{Présentation des données}\label{sec:donnees}
+% -----------------------------------------------------------------------------
+
+\subsection{Sources et périmètre}
+
+Les données proviennent de deux fichiers publiés en open data par la DEPP : \textbf{IVAL 2025} (indicateurs de résultat des lycées GT, session 2025) et \textbf{IPS 2024-2025} (indice de position sociale des lycées). Le périmètre est l'Île-de-France : académies de Paris (105 lycées), de Créteil (170) et de Versailles (197).
+
+L'extrait IVAL compte 474 lycées et l'extrait IPS 516 lycées ayant un IPS pour la voie GT. Les deux fichiers ont été joints sur le code UAI, l'identifiant officiel de chaque établissement. Deux lycées d'IVAL sans IPS pour la voie GT sont exclus : le Lycée militaire national (0780015T) et le lycée Toulouse Lautrec (0921935D). À l'inverse, 44 lycées du fichier IPS n'ont pas de résultats IVAL. Le jeu final compte \textbf{472 lycées et 14 variables} ; il a été figé le 17 décembre 2026.
+
+\subsection{Description et choix des variables}
+
+\begin{table}[H]
+\centering\small
+\caption{Dictionnaire des variables}\label{tab:dico}
+\begin{tabularx}{\textwidth}{@{}l l l X@{}}
+\toprule
+Variable & Type et rôle & Unité & Description \\
+\midrule
+\var{uai}, \var{etablissement} & identifiants & -- & Code officiel et nom du lycée \\
+\var{departement} & qualitative, suppl. & 8 modalités & Département d'Île-de-France \\
+\var{secteur} & qualitative, suppl. & 2 modalités & Public ou privé sous contrat \\
+\var{type\_lycee} & qualitative, suppl. & 2 modalités & LEGT (général et techno.) ou LPO (polyvalent, avec voie pro.) \\
+\midrule
+\var{ips} & quantitative, active & indice & Indice de position sociale moyen des familles (France = 100) \\
+\var{ips\_ecart\_type} & quantitative, active & points & Dispersion de l'IPS : mixité sociale interne au lycée \\
+\var{taux\_reussite} & quantitative, active & \% & Part des candidats reçus au bac \\
+\var{taux\_mentions} & quantitative, active & \% & Part des candidats reçus avec mention \\
+\var{taux\_acces} & quantitative, active & \% & Probabilité d'obtenir le bac dans le lycée depuis la seconde \\
+\var{effectif\_total} & quantitative, active & élèves & Nombre d'élèves de la seconde à la terminale \\
+\midrule
+\var{va\_reussite} & quantitative, suppl. & points & Écart au taux de réussite attendu \\
+\var{va\_mentions} & quantitative, suppl. & points & Écart au taux de mentions attendu \\
+\var{va\_acces} & quantitative, suppl. & points & Écart au taux d'accès attendu \\
+\bottomrule
+\end{tabularx}
+\source
+\end{table}
+
+\textbf{Variables actives.} L'ACP est construite sur six variables quantitatives qui décrivent le lycée sous trois angles : son public (\var{ips}, \var{ips\_ecart\_type}), ses résultats bruts (\var{taux\_reussite}, \var{taux\_mentions}, \var{taux\_acces}) et sa taille (\var{effectif\_total}).
+
+\textbf{Variables supplémentaires.} Les trois valeurs ajoutées sont calculées par la DEPP à partir des taux bruts et du profil des élèves ; les placer en variables actives reviendrait à compter deux fois la même information. Elles sont donc projetées en supplémentaires, comme les trois variables qualitatives : elles n'influencent pas la construction des axes mais aident à les interpréter.
+
+\textbf{Variables retirées.} Les effectifs par niveau et le nombre de présents au bac, qui mesurent tous la taille du lycée, sont remplacés par leur somme \var{effectif\_total}. L'académie, qui se déduit du département, et la commune, trop détaillée, ne sont pas conservées. Le jeu respecte ainsi la consigne : 9 variables quantitatives et 3 qualitatives.
+
+\subsection{Valeurs manquantes}
+
+Les six variables actives et les trois qualitatives sont complètes. Seules les valeurs ajoutées ont des manques : 21 pour \var{va\_reussite} et \var{va\_mentions}, 20 pour \var{va\_acces}, soit environ 4~\% des lycées. Ce sont les mêmes 21 établissements, presque tous très petits : 19 ont moins de 125 élèves (médiane de 85 élèves, contre 678 pour l'ensemble). Sur des effectifs aussi faibles, le taux attendu ne peut pas être estimé de façon fiable, ce qui explique vraisemblablement l'absence de VA. Ces lycées sont surtout privés (15 sur 21) et parisiens (11 sur 21).
+
+Nous ne supprimons aucun lycée et ne remplaçons aucune valeur : une suppression ferait perdre des établissements complets sur les variables actives, et une imputation inventerait un \og effet lycée\fg{} non mesuré. Les VA étant supplémentaires, ces lacunes n'affectent pas la construction des axes de l'ACP ; ailleurs, les statistiques sur les VA portent sur les lycées renseignés (451 ou 452).
+
+% -----------------------------------------------------------------------------
+\section{Analyse univariée}\label{sec:univ}
+% -----------------------------------------------------------------------------
+
+\subsection{Variables quantitatives}
+
+\begin{table}[H]
+\centering\small
+\caption{Statistiques descriptives des 9 variables quantitatives}\label{tab:stats}
+\begin{tabular}{@{}l r r r r r r r r@{}}
+\toprule
+Variable & NA & Moyenne & Écart-type & Min & Q1 & Médiane & Q3 & Max \\
+\midrule
+\var{ips} & 0 & 123,6 & 21,7 & 78,5 & 106,2 & 124,0 & 141,5 & 161,7 \\
+\var{ips\_ecart\_type} & 0 & 31,1 & 5,2 & 15,7 & 28,0 & 31,9 & 34,9 & 41,2 \\
+\var{taux\_reussite} & 0 & 94,7 & 5,8 & 65 & 92 & 96 & 100 & 100 \\
+\var{taux\_mentions} & 0 & 61,6 & 21,8 & 11 & 43 & 58 & 81 & 100 \\
+\var{taux\_acces} & 0 & 87,0 & 7,0 & 49 & 83 & 88 & 92 & 100 \\
+\var{effectif\_total} & 0 & 730,2 & 399,8 & 62 & 425 & 677,5 & 1\,020,2 & 2\,575 \\
+\midrule
+\var{va\_reussite} & 21 & $-$0,7 & 3,1 & $-$16 & $-$2 & 0 & 1 & 12 \\
+\var{va\_mentions} & 21 & $-$1,2 & 6,7 & $-$19 & $-$6 & $-$1 & 4 & 25 \\
+\var{va\_acces} & 20 & 1,3 & 5,0 & $-$30 & $-$1 & 2 & 4 & 13 \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+Le taux de réussite est très élevé et peu dispersé : la médiane atteint 96~\% et au moins un quart des lycées sont à 100~\%. À l'inverse, le taux de mentions varie de 11 à 100~\%, avec un écart-type de 21,8 points, près de quatre fois celui du taux de réussite : c'est la variable de résultat qui distingue le plus les lycées. L'IPS s'étend sur 83 points et les effectifs vont de 62 à 2\,575 élèves. Ces écarts d'unité et d'échelle justifient une ACP sur variables centrées-réduites. Les trois VA sont centrées autour de 0, ce qui est attendu pour un écart à un résultat prévu.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/p2_histogrammes.png}
+\caption{Histogrammes et densités des 6 variables actives (9 classes, règle $1 + \frac{10}{3}\log_{10} n$)}\label{fig:hist}
+\source
+\end{figure}
+
+Seul l'IPS est à peu près symétrique (moyenne 123,6, médiane 124). Le taux de réussite est tassé contre 100~\% avec une longue queue vers le bas : c'est un \textbf{effet plafond}, 26,7~\% des lycées atteignant 100~\%. Le taux d'accès a la même forme, moins marquée. Le taux de mentions est \textbf{bimodal} : un premier mode entre 41 et 51~\% (98 lycées), un second entre 90 et 100~\% (65 lycées), séparés par un creux entre 60 et 70~\% (42 lycées). Cela suggère deux sous-populations, que l'ACP et la classification permettront de vérifier. L'effectif est étalé vers les grandes valeurs. Les boîtes à moustaches (\texttt{figures/p2\_boxplots.png}) repèrent 9 valeurs extrêmes basses pour le taux de réussite et pour le taux d'accès, 6 basses pour l'écart-type de l'IPS, 3 hautes pour l'effectif, et aucune pour l'IPS et le taux de mentions.
+
+\subsection{Variables qualitatives}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.92\textwidth]{figures/p2_barplots.png}
+\caption{Répartition des lycées selon le secteur, le type de lycée et le département}\label{fig:bar}
+\source
+\end{figure}
+
+Deux lycées sur trois sont publics (310, soit 65,7~\%) et deux sur trois sont des LEGT (301, soit 63,8~\%). Les départements comptent entre 43 et 69 lycées, sauf Paris qui en compte 105 (22,2~\%) : un résultat global sera donc en partie tiré par les lycées parisiens.
+
+\subsection{Lycées atypiques}
+
+Le lycée Pierre Mendès France (Essonne, public) a le taux de réussite le plus bas (65~\%). Les 9 lycées au taux de réussite anormalement bas (65 à 79~\%) sont tous publics, avec un IPS compris entre 78,5 et 110 : les faibles résultats semblent liés au profil social. Le lycée ORT (Seine-Saint-Denis, privé) a 100~\% de réussite, mais le taux d'accès le plus bas (49~\%) et la VA d'accès la plus faible ($-$30 points). Le lycée Rosa Parks (Essonne) est le plus grand (2\,575 élèves). À l'opposé, les 6 lycées au public le plus homogène (écart-type de l'IPS entre 15,7 et 17,6, dont Saint-Jean de Passy) sont tous privés, très favorisés (IPS supérieur à 158), dont 5 à Paris, avec 100~\% de réussite.
+
+% -----------------------------------------------------------------------------
+\section{Analyse bivariée}\label{sec:biv}
+% -----------------------------------------------------------------------------
+
+\subsection{IPS et résultats}
+
+\begin{table}[H]
+\centering\small
+\caption{Corrélation de l'IPS avec les résultats bruts et les valeurs ajoutées}\label{tab:cor}
+\begin{tabular}{@{}l c c c c c c@{}}
+\toprule
+ & \var{taux\_mentions} & \var{taux\_reussite} & \var{taux\_acces} & \var{va\_mentions} & \var{va\_reussite} & \var{va\_acces} \\
+\midrule
+Pearson & 0,85 & 0,75 & 0,50 & 0,15 & 0,11 & $-$0,10 \\
+Spearman & 0,86 & 0,82 & 0,56 & 0,21 & 0,16 & $-$0,09 \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+L'IPS est fortement corrélé aux résultats bruts, surtout au taux de mentions (0,85) et au taux de réussite (0,75), plus modérément au taux d'accès (0,50). Les corrélations avec les valeurs ajoutées sont en revanche faibles (entre $-$0,10 et 0,15). Les coefficients de Pearson et de Spearman sont proches, ce qui montre que ces liaisons ne dépendent pas de quelques valeurs extrêmes. Les résultats bruts sont aussi très corrélés entre eux (0,81 entre réussite et mentions), ce qui annonce un premier axe commun dans l'ACP.
+
+\verdict{H1 validée.}{La corrélation entre l'IPS et le taux de réussite vaut 0,75 (Pearson) et 0,82 (Spearman), et les deux tests de nullité sont très significatifs ($p < 10^{-80}$). Ce lien est même sous-estimé par l'effet plafond : le taux de mentions, qui n'est pas plafonné, est encore plus lié à l'IPS (0,85).}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/p3_ips_mentions.png}
+\caption{IPS et taux de mentions}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/p3_ips_va_mentions.png}
+\caption{IPS et valeur ajoutée des mentions}
+\end{subfigure}
+\caption{Nuages de points de l'IPS et des mentions, avec droite de régression}\label{fig:nuages}
+\source
+\end{figure}
+
+Le nuage IPS--taux de mentions suit une tendance croissante nette, alors que le nuage IPS--VA des mentions est très dispersé, avec une droite presque horizontale : une fois le profil des élèves pris en compte, le niveau social n'explique presque plus les écarts entre lycées. Le nuage IPS--taux de réussite (\texttt{figures/p3\_ips\_reussite.png}) montre la même tendance, écrasée par l'effet plafond.
+
+\subsection{Résultats selon le secteur, le type de lycée et le département}
+
+\begin{table}[H]
+\centering\small
+\caption{Médianes (et écarts interquartiles) selon le secteur et le type de lycée}\label{tab:groupes}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+Indicateur & Privé sous contrat & Public & LEGT & LPO \\
+\midrule
+\var{taux\_mentions} & 84 (21) & 49 (22) & 72 (37) & 45 (19,5) \\
+\var{taux\_reussite} & 100 (1) & 93 (7) & 98 (6) & 93 (7) \\
+\var{va\_mentions} & +3 (8) & $-$2 (8) & 0 (9) & $-$3 (10) \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+Les tests de Wilcoxon montrent des différences significatives entre privé et public pour les trois indicateurs ($p < 2{,}2\times10^{-16}$ pour les taux bruts, $p = 2{,}7\times10^{-12}$ pour la VA des mentions). L'écart de médiane atteint 35 points pour le taux de mentions, et la réussite est presque uniforme dans le privé (écart interquartile de 1 point contre 7). Il en va de même entre LEGT et LPO ($p < 2{,}2\times10^{-16}$ pour les taux bruts, $p = 7{,}2\times10^{-5}$ pour la VA des mentions).
+
+Le rapport de corrélation $\eta^2$ mesure la part de la variance expliquée par le secteur. Pour le taux de mentions, l'écart de moyennes entre privé et public est de 28,5 points ($\eta^2 = 0{,}39$) ; pour la VA des mentions, il tombe à 4,5 points ($\eta^2 = 0{,}10$). De même, l'écart de réussite passe de 6,8 points en brut ($\eta^2 = 0{,}31$) à 1,7 point en VA ($\eta^2 = 0{,}07$). Pour la VA d'accès, l'écart s'inverse : le public garde mieux ses élèves jusqu'au bac que prévu (+2,1 contre $-$0,4 ; $\eta^2 = 0{,}06$).
+
+\verdict{H2 partiellement validée.}{Le privé a bien de meilleurs taux bruts, et l'écart se réduit fortement en valeur ajoutée : la part de variance expliquée par le secteur est divisée par quatre environ. Mais il ne disparaît pas : la VA des mentions reste significativement plus élevée dans le privé ($p = 2{,}7\times10^{-12}$), ce qui peut refléter une sélection des élèves que l'IPS moyen ne capte pas. Pour l'accès, c'est le public qui fait mieux qu'attendu.}
+
+\begin{table}[H]
+\centering\small
+\caption{Médianes par département}\label{tab:dep}
+\begin{tabular}{@{}l c c c c c c c c@{}}
+\toprule
+ & Paris & Yvelines & Hauts-de-S. & Essonne & Val-de-M. & Seine-et-M. & Val-d'Oise & Seine-St-D. \\
+\midrule
+\var{taux\_mentions} & 81 & 71 & 67 & 56 & 51 & 49 & 49 & 41 \\
+\var{taux\_reussite} & 99 & 98 & 97 & 97 & 94 & 94 & 91 & 92 \\
+\var{va\_mentions} & +2 & $-$1 & 0 & +1 & $-$5 & $-$8 & $-$1 & +1 \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+Les tests de Kruskal-Wallis sont significatifs pour les trois indicateurs (mentions : $\chi^2 = 93{,}9$ ; réussite : $\chi^2 = 86{,}0$ ; VA des mentions : $\chi^2 = 58{,}4$ ; $p < 10^{-9}$). Paris a les taux bruts les plus élevés et la Seine-Saint-Denis le taux de mentions le plus faible (41~\%), mais sa VA médiane des mentions est positive (+1), alors que celle de la Seine-et-Marne est de $-$8. Le classement des départements change donc entre résultats bruts et résultats rapportés aux attentes. Les comparaisons deux à deux (Wilcoxon, correction de Holm) confirment que Paris se distingue de la plupart des départements sur les taux bruts, et la Seine-et-Marne de presque tous sur la VA des mentions.
+
+\subsection{Liaisons entre variables qualitatives}
+
+Le secteur est lié au type de lycée ($\chi^2 = 39{,}6$, ddl $=1$, $p = 3{,}2\times10^{-10}$, V de Cramér $=0{,}29$) : 83,3~\% des lycées privés sont des LEGT, contre 53,5~\% des publics. Il est aussi lié au département ($\chi^2 = 29{,}4$, ddl $=7$, $p = 1{,}2\times10^{-4}$, V $=0{,}25$) : la part du privé va de 19,2~\% en Seine-et-Marne à 54,3~\% à Paris. Tous les effectifs théoriques dépassent 5. Une partie des écarts entre départements peut donc venir de leur part de lycées privés.
+
+% -----------------------------------------------------------------------------
+\section{Analyse en composantes principales}\label{sec:acp}
+% -----------------------------------------------------------------------------
+
+L'ACP est normée et porte sur les 6 variables actives ; les 3 VA et les 3 variables qualitatives sont supplémentaires.
+
+\subsection{Choix du nombre d'axes}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/acp_eboulis.png}
+\caption{Éboulis des valeurs propres}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/acp_cercle_12.png}
+\caption{Cercle des corrélations, axes 1 et 2}
+\end{subfigure}
+\caption{Valeurs propres et cercle des corrélations (VA en supplémentaires, en pointillés bleus)}\label{fig:acp1}
+\source
+\end{figure}
+
+Les deux premiers axes portent 54,3~\% et 21,3~\% de l'inertie, soit \textbf{75,5~\%}. Ce sont les seuls dont la valeur propre dépasse 1 (3,26 et 1,28 ; l'axe 3 n'a que 0,73), c'est-à-dire l'inertie moyenne de 100/6 = 16,7~\% (critère de Kaiser, ligne rouge), et l'éboulis forme un coude à l'axe 3. Nous retenons donc 2 axes ; l'axe 3 (12,2~\%, 87,7~\% cumulés) sert seulement à nuancer.
+
+\subsection{Interprétation des axes}
+
+\begin{table}[H]
+\centering\small
+\caption{Coordonnées (corrélations) et contributions des variables sur les trois premiers axes}\label{tab:acp}
+\begin{tabular}{@{}l r r r r r r@{}}
+\toprule
+ & \multicolumn{3}{c}{Coordonnées} & \multicolumn{3}{c}{Contributions (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(l){5-7}
+Variable & Axe 1 & Axe 2 & Axe 3 & Axe 1 & Axe 2 & Axe 3 \\
+\midrule
+\var{ips} & 0,90 & $-$0,04 & 0,04 & 24,9 & 0,1 & 0,2 \\
+\var{ips\_ecart\_type} & $-$0,43 & 0,58 & 0,68 & 5,7 & 26,3 & 63,9 \\
+\var{taux\_reussite} & 0,89 & 0,11 & 0,20 & 24,5 & 1,0 & 5,6 \\
+\var{taux\_mentions} & 0,95 & 0,02 & 0,02 & 27,6 & 0,0 & 0,1 \\
+\var{taux\_acces} & 0,71 & 0,52 & $-$0,08 & 15,3 & 20,9 & 0,9 \\
+\var{effectif\_total} & $-$0,25 & 0,81 & $-$0,46 & 1,9 & 51,7 & 29,4 \\
+\midrule
+\var{va\_reussite} (suppl.) & 0,37 & $-$0,02 & 0,01 & & & \\
+\var{va\_mentions} (suppl.) & 0,36 & $-$0,07 & $-$0,09 & & & \\
+\var{va\_acces} (suppl.) & 0,15 & 0,53 & $-$0,17 & & & \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+\textbf{Axe 1 : niveau social et résultats.} Il est construit par \var{taux\_mentions}, \var{ips} et \var{taux\_reussite} (77~\% des contributions à elles trois), presque confondus sur le cercle. Il oppose les lycées favorisés aux forts résultats (à droite) aux lycées au public modeste (à gauche).
+
+\textbf{Axe 2 : taille et mixité.} Il est porté par \var{effectif\_total} (51,7~\%), \var{ips\_ecart\_type} (26,3~\%) et \var{taux\_acces} (20,9~\%), et ne dépend presque pas de l'IPS ni des mentions. Il oppose les grands lycées au public socialement varié, qui gardent bien leurs élèves jusqu'au bac (en haut), aux petits établissements (en bas). L'axe 3 isole surtout la mixité sociale (\var{ips\_ecart\_type} 0,68, \var{effectif\_total} $-$0,46). Sur le plan 1-2, \var{ips\_ecart\_type} est mal représentée (cos² de 0,52) et doit être lue avec prudence.
+
+\textbf{Valeurs ajoutées.} Sur le cercle des corrélations, les flèches de \var{va\_reussite} et \var{va\_mentions} sont orientées comme l'axe social (angles de 2° et 11° avec l'axe 1), mais elles sont courtes : leur longueur de 0,37 correspond à une corrélation modérée avec l'axe 1, contre 0,90 pour \var{ips} et 0,95 pour \var{taux\_mentions}. La flèche de \var{va\_acces} fait un angle de 75° avec l'axe 1 : elle est presque indépendante de l'axe social et suit plutôt l'axe 2 (0,53).
+
+\verdict{H3 validée, avec une nuance.}{Les valeurs ajoutées sont bien moins liées à l'axe social que les taux bruts, et leur corrélation directe avec l'IPS est faible (0,11 à 0,15, tableau~\ref{tab:cor}) : la correction du ministère neutralise l'essentiel du profil social. Le lien résiduel de \var{va\_reussite} et \var{va\_mentions} avec l'axe 1 vient surtout des taux bruts, dont elles sont calculées et qui construisent cet axe.}
+
+\subsection{Représentation des lycées}
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/acp_individus_secteur.png}
+\caption{Lycées selon le secteur}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/acp_individus_marquants.png}
+\caption{Lycées les plus marquants}
+\end{subfigure}
+\caption{Plan factoriel 1-2 des 472 lycées}\label{fig:acp2}
+\source
+\end{figure}
+
+Les lycées publics se concentrent à gauche et en haut, les privés à droite et en bas. Les barycentres sont bien séparés (public : $-$0,86 ; 0,39 ; privé : 1,65 ; $-$0,75) et les v-tests élevés (14,4 sur l'axe 1, 10,4 sur l'axe 2) : le secteur est la variable qualitative la plus liée aux axes. Les nuages se recouvrent toutefois, avec des lycées publics très favorisés à droite. Les LPO sont du côté gauche ($-$0,98 sur l'axe 1, v-test de 8,9). Le département joue moins : Paris (1,10), les Yvelines (0,58) et les Hauts-de-Seine (0,53) sont à droite, la Seine-Saint-Denis ($-$1,15) et le Val-d'Oise ($-$1,00) à gauche, mais les lycées d'un même département sont très dispersés (\texttt{figures/acp\_individus\_departement.png}).
+
+Sur le plan, les lycées les plus éloignés du centre sont Massillon, Saint-Dominique et l'École active Jeannine Manuel (privés très favorisés) à droite ; Maryse Condé, René Cassin, Pierre Mendès France et Jean Moulin (publics au public modeste) à gauche ; Rosa Parks, Jean-Baptiste Corot et Évariste Galois (très grands lycées) en haut ; Ozar Hatorah et ORT (très petits) en bas.
+
+% -----------------------------------------------------------------------------
+\section{Classification des lycées}\label{sec:clust}
+% -----------------------------------------------------------------------------
+
+\subsection{CAH, choix du nombre de classes et k-means}
+
+La classification porte sur les coordonnées des lycées sur les axes 1 et 2 de l'ACP. Une classification ascendante hiérarchique (CAH, méthode de Ward) sépare d'abord les lycées favorisés de tous les autres, puis divise ces derniers en deux branches (figure~\ref{fig:clust}a). Passer de 2 à 3 classes fait gagner 0,97 d'inertie inter-classes, contre 0,37 seulement de 3 à 4. La silhouette moyenne est un peu meilleure pour 2 classes (0,46) que pour 3 (0,41), mais une coupure en 2 mélangerait des lycées modestes et des lycées intermédiaires aux profils différents : nous retenons \textbf{3 classes}.
+
+Le k-means (3 classes, 25 départs, graine fixée) explique 68,2~\% de l'inertie du plan. Il classe 87,9~\% des lycées comme la CAH (415 sur 472) : les groupes dépendent peu de la méthode. Nous gardons le k-means, dont les classes sont plus compactes (silhouette de 0,41 contre 0,37).
+
+\begin{figure}[H]
+\centering
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/p5_dendrogramme.png}
+\caption{Dendrogramme de la CAH (Ward)}
+\end{subfigure}\hfill
+\begin{subfigure}{0.49\textwidth}
+\includegraphics[width=\linewidth]{figures/p5_carte_classes.png}
+\caption{Classes du k-means sur le plan 1-2}
+\end{subfigure}
+\caption{Classification des lycées en 3 classes}\label{fig:clust}
+\source
+\end{figure}
+
+\subsection{Profil des classes}
+
+\begin{table}[H]
+\centering\small
+\caption{Moyennes des variables par classe}\label{tab:profil}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+ & 1. Modestes, & 2. Grands lycées, & 3. Favorisés, & Ensemble \\
+ & résultats fragiles & mixité sociale & fortes mentions & \\
+\midrule
+Nombre de lycées & 141 & 166 & 165 & 472 \\
+\var{ips} & 100,5 & 122,1 & 144,7 & 123,6 \\
+\var{ips\_ecart\_type} & 31,3 & 35,1 & 26,8 & 31,1 \\
+\var{taux\_reussite} & 88,5 & 95,2 & 99,5 & 94,7 \\
+\var{taux\_mentions} & 38,2 & 59,3 & 83,9 & 61,6 \\
+\var{taux\_acces} & 80,3 & 89,4 & 90,2 & 87,0 \\
+\var{effectif\_total} & 689,2 & 1\,009,1 & 484,6 & 730,2 \\
+\midrule
+\var{va\_reussite} & $-$1,6 & $-$1,0 & 0,4 & $-$0,7 \\
+\var{va\_mentions} & $-$2,7 & $-$3,0 & 2,1 & $-$1,2 \\
+\var{va\_acces} & 0,1 & 3,1 & 0,4 & 1,3 \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+\textbf{Classe 1, lycées modestes aux résultats fragiles} : IPS, réussite, mentions et accès nettement sous la moyenne (exemples : Johannes Gutenberg, Val-de-Marne ; Rosa Parks, Seine-Saint-Denis). \textbf{Classe 2, grands lycées à forte mixité sociale} : IPS et mentions proches de la moyenne, grande taille et public varié (Fustel de Coulanges, Essonne ; Camille Claudel, Val-d'Oise). \textbf{Classe 3, lycées favorisés à fortes mentions} : IPS élevé, réussite presque totale, public homogène dans des établissements plus petits (Louise de Marillac, Paris ; Sacré-Cœur, Essonne).
+
+Ces classes expliquent la bimodalité du taux de mentions : 69 des 72 lycées ayant au moins 90~\% de mentions sont dans la classe 3. Les trois VA diffèrent selon la classe (Kruskal-Wallis, $p < 0{,}001$) : la VA des mentions est positive dans la classe 3 (+2,1) et négative ailleurs, tandis que la classe 2 a la meilleure VA d'accès (+3,1).
+
+\subsection{Lien avec les variables qualitatives}
+
+Les classes sont liées aux trois variables qualitatives (tests du $\chi^2$, $p < 0{,}001$). Les LPO sont surtout dans la classe 1 (51,5~\%). Sur le plan géographique, 63,8~\% des lycées de Seine-Saint-Denis sont dans la classe 1, alors que 58,1~\% des lycées parisiens sont dans la classe 3.
+
+\begin{table}[H]
+\centering\small
+\caption{Croisement des classes avec le secteur (nombre de lycées et part du privé dans la classe)}\label{tab:h4}
+\begin{tabular}{@{}l c c c c@{}}
+\toprule
+ & Classe 1 & Classe 2 & Classe 3 & Total \\
+\midrule
+Privé sous contrat & 11 & 9 & 142 & 162 \\
+Public & 130 & 157 & 23 & 310 \\
+\midrule
+Part du privé dans la classe & 7,8~\% & 5,4~\% & 86,1~\% & 34,3~\% \\
+\bottomrule
+\end{tabular}
+\source
+\end{table}
+
+Le secteur est la variable la plus liée aux classes ($\chi^2 = 301{,}4$, ddl $=2$, $p < 10^{-60}$, V de Cramér $=0{,}80$) : 87,7~\% des lycées privés sont dans la classe 3, contre 7,4~\% des publics.
+
+\verdict{H4 rejetée.}{Les classes construites sans utiliser le secteur recoupent fortement le clivage public / privé : la classe 3 est privée à 86~\%, les classes 1 et 2 publiques à plus de 92~\%. La classification apporte toutefois une information que le secteur ne donne pas : elle sépare les lycées publics en deux profils (modestes d'une part, grands et mixtes d'autre part), et 23 lycées publics ont le profil des lycées favorisés de la classe 3.}
+
+% -----------------------------------------------------------------------------
+\section{Conclusion}
+% -----------------------------------------------------------------------------
+
+\begin{table}[H]
+\centering\small
+\caption{Bilan des hypothèses}\label{tab:bilan}
+\begin{tabularx}{\textwidth}{@{}l l X@{}}
+\toprule
+Hypothèse & Verdict & Élément décisif \\
+\midrule
+H1. Réussite liée à l'IPS & validée & Corrélation de 0,75 (Pearson) et 0,82 (Spearman), $p < 10^{-80}$ \\
+H2. Avantage du privé réduit en VA & partiellement validée & $\eta^2$ de 0,39 à 0,10 pour les mentions, mais écart de VA encore significatif \\
+H3. VA peu liée à l'IPS & validée, avec nuance & Flèches des VA courtes (0,37) ou presque perpendiculaires à l'axe social (75°) \\
+H4. Classes indépendantes du secteur & rejetée & V de Cramér de 0,80 ; classe 3 privée à 86~\% \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\textbf{Les résultats bruts dépendent surtout du public accueilli (H1).} L'IPS est corrélé à 0,85 avec le taux de mentions, il forme avec les taux bruts le premier axe de l'ACP (54,3~\% de l'inertie), et les trois classes de lycées s'ordonnent selon leur IPS moyen. Les écarts entre secteurs et entre départements suivent la même logique : le privé et Paris accueillent un public plus favorisé et obtiennent de meilleurs taux bruts.
+
+\textbf{La valeur ajoutée dépend peu du profil social (H2, H3).} Sa corrélation avec l'IPS est faible (0,15 pour les mentions) et des lycées font mieux ou moins bien qu'attendu à tous les niveaux sociaux. Le lycée Saint Joseph La Salle (Seine-Saint-Denis, IPS de 104,7) a ainsi la plus forte VA des mentions (+25 points), tandis que l'Institution Saint Vincent de Paul (Essonne, IPS de 138,2) a la plus faible ($-$19 points). De même, la Seine-Saint-Denis a le taux de mentions médian le plus bas mais une VA médiane positive. Un classement fondé sur les taux bruts mesure donc surtout le recrutement des lycées, pas leur efficacité. L'avantage du privé, très net en taux bruts, se réduit fortement une fois le profil des élèves pris en compte.
+
+\textbf{Les profils de lycées suivent le secteur (H4).} Contrairement à notre hypothèse, les trois classes trouvées par les données recoupent largement le clivage public / privé. Elles montrent surtout que le secteur public n'est pas homogène : il regroupe des lycées modestes, de grands lycées mixtes et quelques lycées très favorisés.
+
+\textbf{Limites.} La VA n'est pas totalement indépendante du profil des lycées : elle reste un peu plus élevée dans les lycées favorisés et privés (+2,1 points dans la classe 3), ce qui peut refléter une sélection des élèves que l'IPS moyen ne capte pas. L'étude porte sur une seule session, les VA sont calculées par un modèle de la DEPP que nous ne contrôlons pas, et 21 petits lycées n'en ont pas. Enfin, les liaisons observées sont des corrélations et non des effets causaux.
+
+\textbf{Pistes.} Suivre les VA sur plusieurs sessions permettrait de distinguer les lycées durablement performants des variations ponctuelles, et une régression de la VA sur le secteur et le département, à IPS donné, permettrait d'isoler leurs effets propres.
+
+% -----------------------------------------------------------------------------
+\appendix
+\section*{Annexes}
+\addcontentsline{toc}{section}{Annexes}
+% -----------------------------------------------------------------------------
+
+\subsection*{Annexe A : code R}
+\addcontentsline{toc}{subsection}{Annexe A : code R}
+
+L'ensemble des analyses est produit par le script \texttt{analyse.R}, \textbf{joint au rendu avec ce rapport} et également disponible sur le dépôt GitHub du projet : \url{https://github.com/RezzagYoussouf/data_valeur_ajoutee_lycees_idf}. Il se lance depuis la racine du dépôt, après import des données (voir le \texttt{README.md}), et produit toutes les figures et tous les tableaux de ce rapport. Il est découpé en sections : chargement des données, présentation des données (partie~\ref{sec:donnees}), analyse univariée (partie~\ref{sec:univ}), analyse bivariée (partie~\ref{sec:biv}), ACP (partie~\ref{sec:acp}), classification (partie~\ref{sec:clust}) et test des hypothèses. Les packages utilisés sont \texttt{readr}, \texttt{FactoMineR}, \texttt{factoextra}, \texttt{ggplot2}, \texttt{ggrepel}, \texttt{corrplot}, \texttt{cluster} et \texttt{knitr}.
+
+\ifcodecomplet
+% Le script est cherché à côté du .tex puis dans le dossier parent
+\IfFileExists{../analyse.R}{\def\cheminscript{../analyse.R}}{\def\cheminscript{analyse.R}}
+\IfFileExists{\cheminscript}{%
+\begin{multicols}{2}
+\lstinputlisting{\cheminscript}
+\end{multicols}
+}{\textit{Fichier analyse.R introuvable : placer le script à côté du fichier .tex ou dans le dossier parent.}}
+\fi
+
+\subsection*{Annexe B : jeu de données}
+\addcontentsline{toc}{subsection}{Annexe B : jeu de données}
+
+Le jeu analysé, \texttt{datasets/lycees\_idf\_analyse.csv} (472 lycées, 14 colonnes, séparateur point-virgule, encodage UTF-8), est \textbf{joint au rendu avec ce rapport}. Il est aussi disponible sur le même dépôt, avec les deux extraits sources (\texttt{ival\_idf\_2025.csv} et \texttt{ips\_idf\_2024\_2025.csv}) et le dictionnaire des variables. Les données proviennent de l'open data du ministère de l'Éducation nationale (DEPP) et ont été figées le 17 décembre 2026. Le tableau~\ref{tab:extrait} en montre les cinq premières lignes ; les cases vides sont des valeurs manquantes.
+
+\begin{table}[H]
+\centering
+\caption{Extrait du jeu de données (5 premières lignes sur 472, noms d'établissement abrégés)}\label{tab:extrait}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l l l l r r r r r r r r r@{}}
+\toprule
+\var{uai} & \var{etablissement} & \var{departement} & \var{secteur} & \var{type\_lycee} & \var{ips} & \var{ips\_ecart\_type} & \var{taux\_reussite} & \var{taux\_mentions} & \var{taux\_acces} & \var{effectif\_total} & \var{va\_reussite} & \var{va\_mentions} & \var{va\_acces} \\
+\midrule
+0750330B & EC TECHNIQUE SUP LABORATOIRE & PARIS & privé sous contrat & LEGT & 141.8 & 27.9 & 100 & 85 & 77 & 92 & & & \\
+0750502N & LYCEE MAXIMILIEN VOX-ART-DESSIN & PARIS & public & LPO & 142.4 & 35.2 & 94 & 70 & 91 & 205 & $-$5 & $-$10 & 1 \\
+0750647W & LYCEE TURGOT & PARIS & public & LEGT & 127.1 & 41.2 & 99 & 76 & 93 & 764 & 1 & 5 & 5 \\
+0750648X & LYCEE VICTOR HUGO & PARIS & public & LEGT & 138.9 & 39.5 & 98 & 81 & 91 & 510 & $-$1 & 1 & 3 \\
+0750651A & LYCEE SIMONE WEIL & PARIS & public & LPO & 123.5 & 39.1 & 95 & 44 & 81 & 323 & 1 & $-$8 & $-$3 \\
+\bottomrule
+\end{tabular}}
+\source
+\end{table}
+
+\end{document}

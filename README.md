@@ -7,7 +7,7 @@ Projet de groupe du module Data Exploration : analyse exploratoire sous R (analy
 1. **Ouvrir le projet** : récupérer le dépôt (*Code > Download ZIP* sur GitHub, ou `git clone`), puis double-cliquer sur `data_valeur_ajoutee_lycees_idf.Rproj`. Le répertoire de travail est alors la racine du dépôt (à vérifier avec `getwd()`).
 2. **Installer les packages** (une seule fois) :
    ```r
-   install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "corrplot", "knitr"))
+   install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "ggrepel", "corrplot", "cluster", "knitr"))
    ```
 3. **Importer les données avec Import Dataset**, comme en TP :
    - onglet *Environment* > *Import Dataset* > *From Text (readr)...* ;
@@ -19,6 +19,12 @@ Projet de groupe du module Data Exploration : analyse exploratoire sous R (analy
 4. **Lancer le script** : ouvrir `analyse.R` et l'exécuter depuis la première ligne (*Ctrl + Maj + Entrée* pour tout lancer, *Ctrl + Entrée* ligne par ligne). Le script crée `lycees`, la copie de travail utilisée dans toutes les parties, avec `departement`, `secteur` et `type_lycee` en facteurs.
 
 Après un redémarrage de R (*Session > Restart R*), relancez toujours le script depuis le début : les packages et `lycees` n'existent plus.
+
+Le script réécrit les figures et les tableaux du dossier `figures/` à chaque exécution.
+
+## Compiler le rapport
+
+Le rapport final est `rapport/rapport_final.tex`. Il se compile avec pdflatex, en deux passes pour le sommaire et les renvois, depuis `rapport/` ou depuis la racine du dépôt : les images sont lues dans `figures/`. Sur Overleaf, importer le `.tex` avec le dossier `figures/` à côté. Le logo de l'école est attendu dans `figures/logo_cytech.png`. Relancer `analyse.R` avant de compiler pour que les figures soient à jour.
 
 ## Sources
 
@@ -36,6 +42,9 @@ Le périmètre retenu couvre les académies de Paris, Créteil et Versailles. Le
 | `datasets/ival_idf_2025.csv` | Extrait IVAL : 474 lycées, session 2025 |
 | `datasets/ips_idf_2024_2025.csv` | Extrait IPS : 516 lycées ayant un IPS voie GT |
 | `datasets/lycees_idf_analyse.csv` | Jeu fusionné utilisé pour l'analyse : 472 lycées, 14 colonnes |
+| `analyse.R` | Script R commun : toutes les analyses, figures et tableaux |
+| `figures/` | Figures (PNG) et tableaux (CSV) produits par `analyse.R` |
+| `rapport/rapport_final.tex` | Rapport final (LaTeX, à compiler avec pdflatex) |
 
 Les CSV utilisent `;` comme séparateur et le point comme séparateur décimal, et sont encodés en UTF-8. L'UAI doit être lu en texte pour garder les zéros en tête. Pour le chargement, voir la section « Utiliser le projet sous RStudio » plus haut.
 
@@ -89,7 +98,7 @@ Exemple tiré du fichier : le lycée Maximilien Vox (Paris) a un IPS de 142, un 
 
 - La taille est mesurée par l'effectif total plutôt que par le nombre de présents au bac, car il couvre tout le lycée.
 - Les effectifs par niveau et les présents sont retirés : ils mesurent tous la taille du lycée.
-- L'académie est retirée, car elle fait doublon avec le département.
+- L'académie est retirée, car elle fait doublon avec le département. La commune, trop détaillée, n'est pas conservée.
 
 ## Idée clé pour l'interprétation
 
