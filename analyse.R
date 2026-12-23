@@ -9,11 +9,12 @@
 # =============================================================================
 
 # ---- Packages ----
-# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "corrplot", "knitr"))
+# install.packages(c("readr", "FactoMineR", "factoextra", "ggplot2", "ggrepel", "corrplot", "knitr"))
 library(readr)
 library(FactoMineR)
 library(factoextra)
 library(ggplot2)
+library(ggrepel)
 library(corrplot)
 library(knitr)
 
@@ -248,24 +249,429 @@ lycees[which.min(lycees$va_mentions), c("etablissement", "ips", "taux_mentions",
 # ---- Partie 3 : analyse bivariée ----
 
 
+# ---- 3.1 Matrice de corrélation ----
+
+# Sélection des 9 variables quantitatives
+vars_quanti <- c(actives, va)
+donnees_quanti <- lycees[, vars_quanti]
+
+# Calcul des corrélations de Pearson
+cor_pearson <- cor(
+  donnees_quanti,
+  method = "pearson",
+  use = "pairwise.complete.obs"
+)
+
+# Calcul des corrélations de Spearman
+cor_spearman <- cor(
+  donnees_quanti,
+  method = "spearman",
+  use = "pairwise.complete.obs"
+)
+
+# Affichage des matrices
+cat("\nMatrice de Pearson\n")
+print(round(cor_pearson, 2))
+
+cat("\nMatrice de Spearman\n")
+print(round(cor_spearman, 2))
+
+# Export des matrices
+write.csv2(
+  round(cor_pearson, 3),
+  "figures/p3_correlations_pearson.csv"
+)
+
+write.csv2(
+  round(cor_spearman, 3),
+  "figures/p3_correlations_spearman.csv"
+)
+# ---- 3.2 Nuages de points ----
+
+# Graphique 1 : IPS et taux de mentions
+p1 <- ggplot(lycees, aes(x = ips, y = taux_mentions)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et le taux de mentions",
+    x = "Indice de position sociale (IPS)",
+    y = "Taux de mentions (%)",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Graphique 2 : IPS et taux de réussite
+p2 <- ggplot(lycees, aes(x = ips, y = taux_reussite)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et le taux de réussite",
+    x = "Indice de position sociale (IPS)",
+    y = "Taux de réussite (%)",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Graphique 3 : IPS et valeur ajoutée des mentions
+p3 <- ggplot(lycees, aes(x = ips, y = va_mentions)) +
+  geom_point(alpha = 0.6) +
+  geom_smooth(method = "lm", se = TRUE, color = "blue") +
+  labs(
+    title = "Relation entre l'IPS et la valeur ajoutée des mentions",
+    x = "Indice de position sociale (IPS)",
+    y = "Valeur ajoutée des mentions",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+# Affichage
+print(p1)
+print(p2)
+print(p3)
+
+# Enregistrement
+ggsave("figures/p3_ips_mentions.png", p1, width = 8, height = 6)
+ggsave("figures/p3_ips_reussite.png", p2, width = 8, height = 6)
+ggsave("figures/p3_ips_va_mentions.png", p3, width = 8, height = 6)
+
+
+# ---- 3.3 Comparaison selon le secteur : test de Wilcoxon ----
+
+# Comparaison du taux de mentions entre public et privé
+test_mentions_secteur <- wilcox.test(
+  taux_mentions ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_mentions_secteur)
+# Comparaison du taux de réussite
+test_reussite_secteur <- wilcox.test(
+  taux_reussite ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_reussite_secteur)
+
+# Comparaison de la valeur ajoutée des mentions
+test_va_mentions_secteur <- wilcox.test(
+  va_mentions ~ secteur,
+  data = lycees,
+  exact = FALSE
+)
+
+print(test_va_mentions_secteur)
+# Médianes par secteur
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+# Écart interquartile par secteur
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ secteur,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+# ---- 3.4 Comparaison selon le type de lycée ----
+
+# Taux de mentions
+wilcox.test(
+  taux_mentions ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+
+# Taux de réussite
+wilcox.test(
+  taux_reussite ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+
+# Valeur ajoutée des mentions
+wilcox.test(
+  va_mentions ~ type_lycee,
+  data = lycees,
+  exact = FALSE
+)
+# Médianes par type de lycée
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Écarts interquartiles
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ type_lycee,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+
+# ---- 3.5 Comparaison selon le département ----
+
+# Taux de mentions
+kruskal.test(
+  taux_mentions ~ departement,
+  data = lycees
+)
+
+# Taux de réussite
+kruskal.test(
+  taux_reussite ~ departement,
+  data = lycees
+)
+
+# Valeur ajoutée des mentions
+kruskal.test(
+  va_mentions ~ departement,
+  data = lycees
+)
+# Médianes par département
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
+  data = lycees,
+  FUN = median,
+  na.rm = TRUE
+)
+
+# Écarts interquartiles par département
+aggregate(
+  cbind(taux_mentions, taux_reussite, va_mentions) ~ departement,
+  data = lycees,
+  FUN = function(x) IQR(x, na.rm = TRUE)
+)
+# Comparaisons deux à deux : taux de mentions
+pairwise.wilcox.test(
+  lycees$taux_mentions,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+#taux de réussite
+pairwise.wilcox.test(
+  lycees$taux_reussite,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+#VA des mentions
+pairwise.wilcox.test(
+  lycees$va_mentions,
+  lycees$departement,
+  p.adjust.method = "holm",
+  exact = FALSE
+)
+# ---- 3.6 Relations entre variables qualitatives ----
+
+# Secteur et type de lycée
+tab_secteur_type <- table(
+  lycees$secteur,
+  lycees$type_lycee
+)
+
+print(tab_secteur_type)
+
+# Test du Chi-deux
+test_chi_type <- chisq.test(tab_secteur_type)
+
+print(test_chi_type)
+
+# Vérification des effectifs théoriques
+test_chi_type$expected
+# Calcul du V de Cramér
+chi <- test_chi_type$statistic
+n <- sum(tab_secteur_type)
+
+v_cramer <- sqrt(chi / n)
+
+print(v_cramer)
+# Secteur et département
+tab_secteur_dept <- table(
+  lycees$secteur,
+  lycees$departement
+)
+
+print(tab_secteur_dept)
+
+# Test du Chi-deux
+test_chi_dept <- chisq.test(tab_secteur_dept)
+
+print(test_chi_dept)
+
+# Effectifs théoriques
+test_chi_dept$expected
+# V de Cramér : secteur et département
+chi_dept <- test_chi_dept$statistic
+
+n_dept <- sum(tab_secteur_dept)
+
+v_cramer_dept <- sqrt(
+  chi_dept /
+    (n_dept * min(nrow(tab_secteur_dept) - 1,
+                  ncol(tab_secteur_dept) - 1))
+)
+
+print(v_cramer_dept)
 # ---- Partie 4 : ACP ----
 
+stopifnot(all(c(actives, va, qualitatives) %in% names(lycees)))
+
+acp_data <- lycees[, c(actives, va, qualitatives)]
+rownames(acp_data) <- make.unique(
+  paste0(lycees$etablissement, " (", substr(lycees$uai, 1, 3), ")")
+)
+
+cat("\nValeurs manquantes dans les variables actives :\n")
+print(colSums(is.na(acp_data[, actives])))
+cat("\nValeurs manquantes dans les variables supplémentaires :\n")
+print(colSums(is.na(acp_data[, c(va, qualitatives)])))
+stopifnot(complete.cases(acp_data[, actives]))
+
+res.pca <- PCA(
+  acp_data,
+  scale.unit = TRUE,
+  ncp = 5,
+  quanti.sup = 7:9,
+  quali.sup = 10:12,
+  graph = FALSE
+)
+
+# Tableau des valeurs propres 
+eig <- as.matrix(get_eigenvalue(res.pca))
+print(round(eig, 2))
+write.csv2(round(eig, 3), "figures/acp_valeurs_propres.csv")
+
+fig_eboulis <- fviz_eig(
+  res.pca,
+  addlabels = TRUE,
+  ylim = c(0, max(eig[, "variance.percent"]) * 1.15)
+) +
+  geom_hline(yintercept = 100 / nrow(eig), linetype = "dashed", color = "red") +
+  labs(
+    title = "Éboulis des valeurs propres",
+    x = "Dimensions",
+    y = "Pourcentage d'inertie expliquée",
+    caption = source_graph
+  ) +
+  theme_minimal()
+
+print(fig_eboulis)
+
+# Nombre d'axes ayant une valeur propre supérieure à 1 (règle de Kaiser)
+print(sum(eig[, "eigenvalue"] > 1))
+
+# Variables actives
+var <- get_pca_var(res.pca)
+coord_var   <- var$coord
+contrib_var <- var$contrib
+cos2_var    <- var$cos2
+
+write.csv2(round(coord_var, 3),   "figures/acp_coordonnees_variables.csv")
+write.csv2(round(contrib_var, 3), "figures/acp_contributions_variables.csv")
+write.csv2(round(cos2_var, 3),    "figures/acp_cos2_variables.csv")
+
+# Cercles des corrélations
+fig_cercle12 <- fviz_pca_var(res.pca, axes = c(1, 2), col.var = "cos2", repel = TRUE,
+                             gradient.cols = c("grey60", "steelblue", "firebrick")) +
+  labs(title = "Cercle des corrélations (axes 1 et 2)", caption = source_graph) + theme_minimal()
+
+fig_cercle13 <- fviz_pca_var(res.pca, axes = c(1, 3), col.var = "cos2", repel = TRUE,
+                             gradient.cols = c("grey60", "steelblue", "firebrick")) +
+  labs(title = "Cercle des corrélations (axes 1 et 3)", caption = source_graph) + theme_minimal()
+
+# Contributions & cos2
+fig_contrib1 <- fviz_contrib(res.pca, choice = "var", axes = 1, top = 6) +
+  labs(title = "Contribution des variables à l'axe 1", caption = source_graph)
+fig_contrib2 <- fviz_contrib(res.pca, choice = "var", axes = 2, top = 6) +
+  labs(title = "Contribution des variables à l'axe 2", caption = source_graph)
+fig_contrib3 <- fviz_contrib(res.pca, choice = "var", axes = 3, top = 6) +
+  labs(title = "Contribution des variables à l'axe 3", caption = source_graph)
+fig_cos2 <- fviz_cos2(res.pca, choice = "var", axes = 1:3, top = 6) +
+  labs(title = "Qualité de représentation des variables (cos2)", caption = source_graph)
+
+# Individus
+coord_ind <- res.pca$ind$coord
+
+fig_ind_secteur <- fviz_pca_ind(
+  res.pca, axes = c(1, 2), geom = "point", habillage = "secteur",
+  addEllipses = TRUE, ellipse.type = "confidence", invisible = "quali"
+) + labs(title = "Plan des lycées selon le secteur", caption = source_graph) + theme_minimal()
+
+fig_ind_dep <- fviz_pca_ind(
+  res.pca, axes = c(1, 2), geom = "point", habillage = "departement",
+  invisible = "quali"
+) + labs(title = "Plan des lycées selon le département", caption = source_graph) + theme_minimal()
+
+marquants <- unique(unlist(lapply(1:2, function(k) {
+  c(names(sort(coord_ind[, k]))[1:3],
+    names(sort(coord_ind[, k], decreasing = TRUE))[1:3])
+})))
+
+tab_marquants <- data.frame(
+  Etablissement = marquants,
+  Dim1 = coord_ind[marquants, 1],
+  Dim2 = coord_ind[marquants, 2],
+  Dim3 = coord_ind[marquants, 3]
+)
+write.csv2(tab_marquants, "figures/acp_lycees_marquants.csv", row.names = FALSE)
+
+df_marquants <- data.frame(Dim1 = coord_ind[marquants, 1], Dim2 = coord_ind[marquants, 2], nom = marquants)
+fig_marquants <- fviz_pca_ind(res.pca, axes = c(1, 2), geom = "point", col.ind = "grey70", invisible = "quali") +
+  geom_point(data = df_marquants, aes(x = Dim1, y = Dim2), colour = "firebrick", size = 2) +
+  geom_text_repel(data = df_marquants, aes(x = Dim1, y = Dim2, label = nom), size = 3, max.overlaps = Inf) +
+  labs(title = "Lycées les plus marquants", caption = source_graph) + theme_minimal()
+
+# Variables supplémentaires
+coord_quanti_sup <- res.pca$quanti.sup$coord
+coord_quali_sup  <- res.pca$quali.sup$coord
+vtest            <- res.pca$quali.sup$v.test
+
+write.csv2(round(coord_quanti_sup, 3), "figures/acp_variables_quanti_sup.csv")
+write.csv2(round(coord_quali_sup, 3),  "figures/acp_coordonnees_quali_sup.csv")
+write.csv2(round(vtest, 3),            "figures/acp_vtest.csv")
+
+description_axes <- dimdesc(res.pca, axes = 1:3, proba = 0.05)
+print(description_axes)
+
+figures_acp <- list(
+  eboulis = fig_eboulis,
+  cercle_12 = fig_cercle12,
+  cercle_13 = fig_cercle13,
+  contributions_dim1 = fig_contrib1,
+  contributions_dim2 = fig_contrib2,
+  contributions_dim3 = fig_contrib3,
+  cos2 = fig_cos2,
+  individus_secteur = fig_ind_secteur,
+  individus_departement = fig_ind_dep,
+  individus_marquants = fig_marquants
+)
+
+for (nom in names(figures_acp)) {
+  ggsave(
+    filename = paste0("figures/acp_", nom, ".png"),
+    plot = figures_acp[[nom]],
+    width = 9, height = 6, dpi = 300, bg = "white"
+  )
+}
 
 # ---- Partie 5 : clustering ----
 
 dir.create("figures", showWarnings = FALSE)
 
-# --- 5.1 ACP servant de base au clustering ---
+# --- 5.1 Axes de l'ACP utilisés pour classer ---
 
-# Même ACP normée que la partie 4 (6 actives, VA et qualitatives en
-# supplémentaires), mais on ne garde que les axes utilisés pour classer :
-# HCPC() travaille sur tous les axes conservés par ncp.
-# 2 axes ont une valeur propre > 1 (critère de Kaiser), soit 75,5 % de l'inertie.
+# On part de l'ACP de la partie 4 (res.pca). 2 axes ont une valeur propre > 1
+# (critère de Kaiser), soit 75,5 % de l'inertie. HCPC() travaille sur tous les
+# axes présents dans l'objet : on ne garde donc que les 2 premiers.
 nb_axes <- 2
-acp_clust <- PCA(lycees[, c(actives, va, qualitatives)], scale.unit = TRUE,
-                 quanti.sup = 7:9, quali.sup = 10:12, ncp = nb_axes, graph = FALSE)
-round(acp_clust$eig, 2)
-coord <- acp_clust$ind$coord
+coord <- res.pca$ind$coord[, 1:nb_axes]
+acp_clust <- res.pca
+acp_clust$ind$coord <- coord
 
 
 # --- 5.2 CAH de Ward et choix du nombre de classes ---
